@@ -3,7 +3,6 @@ import DragDropZone from "./components/DragDropZone";
 import VideoPlayer from "./components/VideoPlayer";
 import VideoList from "./components/VideoList";
 import PlaybackControls from "./components/PlaybackControls";
-import MultiView from "./components/MultiView";
 
 interface Video {
   id: string;
@@ -45,27 +44,11 @@ const App: React.FC = () => {
         <div className="lg:col-span-2">
           <DragDropZone onFileSelect={handleFileSelect} />
           
-          {videoUrl && (
-            <div className="mt-6">
-              <div className="mb-4">
-                <video
-                  ref={videoRef}
-                  src={videoUrl}
-                  controls
-                  className="w-full h-auto rounded shadow"
-                >
-                  Your browser does not support the video tag.
-                </video>
-              </div>
-              <PlaybackControls videoRef={videoRef} />
-            </div>
-          )}
-          
+
           {!videoUrl && videos.length > 0 && (
             <p className="text-center text-gray-500 mt-6">Select a video to play</p>
           )}
         </div>
-
         <div>
           <VideoList
             videos={videos}
@@ -73,10 +56,24 @@ const App: React.FC = () => {
             onDelete={handleDeleteVideo}
           />
         </div>
-      </div>
 
-      <div className="mt-8">
-        <MultiView />
+        {videoUrl && (
+            <div className="mt-6">
+              <div className="mb-4">
+                <VideoPlayer videoUrl={videoUrl} videoRef={videoRef}/>
+                {/* <video
+                  ref={videoRef}
+                  src={videoUrl}
+                  controls
+                  className="w-full h-auto rounded shadow"
+                >
+                  Your browser does not support the video tag.
+                </video> */}
+              </div>
+             {/* <PlaybackControls videoRef={videoRef} />  */}
+            </div>
+          )}
+          
       </div>
     </div>
   );
