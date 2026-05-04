@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Pause, Volume2, Settings } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Settings } from 'lucide-react';
 import { VideoLayer } from '../ui/VideoLayer';
 
 interface Track {
@@ -9,6 +9,7 @@ interface Track {
     duration: number;
     file?: File; // Added to store the actual file reference
     type?: 'video' | 'image' | 'audio';
+    isMuted: boolean; // New property to track mute state per track
 }
 
 interface CanvasProps {
@@ -94,6 +95,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             startTime: masterTime,
             duration: realDuration,
             isDisplayed: true,
+            isMuted: false, // Default to not muted
         };
 
         setTracks((prev: any) => [...prev, newTrack]);
@@ -137,7 +139,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                                     masterTime={masterTime}
                                     playbackRate={playbackRate} // Pass speed to video
                                     volume={volume}    // Pass Volume
-                                    isMuted={isMuted}  // Pass Mute State
+                                    isMuted={!track.isMuted ? isMuted : true}  // Pass Mute State
                                 />
                             );
                         }
@@ -191,7 +193,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     <div className="flex items-center gap-2 group relative">
                         <button onClick={toggleMute}>
                             {isMuted || volume === 0 ? (
-                                <Volume2 size={18} className="text-red-400 cursor-pointer" />
+                                <VolumeX size={18} className="text-gray-500 hover:text-white cursor-pointer" />
                             ) : (
                                 <Volume2 size={18} className="text-gray-500 hover:text-white cursor-pointer" />
                             )}
