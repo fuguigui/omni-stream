@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Play, Pause, Volume2, VolumeX, Settings } from 'lucide-react';
+import React, { useEffect, useState, useRef } from 'react';
+import { Play, Pause, Volume2, VolumeX, Maximize } from 'lucide-react';
 import { VideoLayer } from '../ui/VideoLayer';
 
 interface Track {
@@ -47,6 +47,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isMuted, setIsMuted] = React.useState(false);
     const toggleMute = () => setIsMuted(!isMuted);
     const [speedInput, setSpeedInput] = React.useState("1.0");
+    const previewContainerRef = useRef<HTMLDivElement>(null);
 
     // Optimized Clock using requestAnimationFrame and PlaybackRate
     useEffect(() => {
@@ -111,6 +112,26 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
+    const toggleFullScreen = () => {
+        if (!previewContainerRef.current) return;
+
+        if (!document.fullscreenElement) {
+            previewContainerRef.current.requestFullscreen().catch((err) => {
+                console.error(`Error attempting to enable full-screen mode: ${err.message}`);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    };
+
+    const handleTimelineClick = (e: React.MouseEvent<HTMLDivElement>) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left; // x position within the element
+        const percentage = x / rect.width;
+        const newTime = percentage * maxDuration; // Use totalTime or a min window like 60s
+        setMasterTime(newTime);
+    };
+
     return (
         <section
             className="flex-1 flex flex-col bg-black relative min-w-0"
@@ -119,7 +140,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         >
             {/* 1. ACTUAL VISUAL CANVAS */}
             <div className="flex-[2] flex items-center justify-center p-4 relative overflow-hidden">
-                <div className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5">
+                <div ref={previewContainerRef} className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5">
                     {/* Render Active Layers */}
                     {tracks.map((track: any) => {
                         const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
@@ -180,6 +201,26 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
             {/* 2. TIMELINE FOOTER */}
             <footer className="flex-1 border-t border-white/5 bg-[#0F0F0F] flex flex-col select-none">
+
+                {/* Clickable Time Axis / Progress Bar */}
+                <div
+                    className="h-6 bg-white/5 w-full relative cursor-pointer group"
+                    onClick={handleTimelineClick}
+                >
+                    {/* Background Track */}
+                    <div className="absolute inset-0 bg-white/5" />
+
+                    {/* Progress Fill */}
+                    <div
+                        className="absolute h-full bg-blue-500/30 border-r border-blue-400 transition-all duration-100"
+                        style={{ width: `${(masterTime / maxDuration) * 100}%` }}
+                    />
+
+                    {/* Hover Indicator (Visual only) */}
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 pointer-events-none">
+                        <div className="h-full w-px bg-white/20 absolute" style={{ left: 'var(--mouse-x)' }} />
+                    </div>
+                </div>
                 <div className="h-12 border-b border-white/5 flex items-center px-4 gap-4 bg-[#141414]">
                     <button
                         onClick={() => setIsPlaying(!isPlaying)}
@@ -187,7 +228,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     >
                         {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
                     </button>
-                    <span className="text-sm font-mono text-blue-400 font-bold">{formatTime(masterTime)}</span>
+                    <span className="text-sm font-mono text-blue-400 font-bold">{formatTime(masterTime)} / {formatTime(maxDuration)}</span>
                     <div className="flex-1" />
                     {/* Volume Controls */}
                     <div className="flex items-center gap-2 group relative">
@@ -252,9 +293,18 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                             <span className="absolute right-1 text-[10px] text-gray-600 pointer-events-none">x</span>
                         </div>
                     </div>
-                    <Settings size={18} className="text-gray-500 hover:text-white cursor-pointer" />
+                    {/* NEW Full Screen Button */}
+                    <button
+                        onClick={toggleFullScreen}
+                        className="flex items-center justify-center transition-transform active:scale-90"
+                        title="Toggle Full Screen"
+                    >
+                        <Maximize
+                            size={18}
+                            className="text-gray-500 hover:text-white cursor-pointer"
+                        />
+                    </button>
                 </div>
-
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                     {tracks.filter((t: any) => t.isDisplayed).map((track) => {
                         const isActive = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
