@@ -22,21 +22,9 @@ export const Canvas = () => {
           <div className="w-[30%] aspect-square bg-white/20 rounded-[40px] flex items-center justify-center shadow-inner">
              <div className="w-1/2 h-1/2 bg-[#3B44FF] rounded-2xl rotate-45 shadow-lg" />
           </div>
-
           {/* Picture-in-Picture */}
           <div className="absolute bottom-6 right-6 w-56 h-32 bg-gray-900 rounded-xl border border-white/20 overflow-hidden shadow-2xl">
              <img src="image_aa1178.jpg" alt="PIP View" className="w-full h-full object-cover" />
-          </div>
-
-          {/* Floating Controls */}
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center bg-[#1A1A1A]/90 backdrop-blur-xl rounded-2xl p-2 border border-white/10 shadow-2xl">
-            <button className="flex items-center gap-2 px-4 py-2 text-xs font-bold hover:bg-white/10 rounded-xl transition-colors">
-              <Plus size={16} /> Add Media
-            </button>
-            <div className="w-px h-5 bg-white/10 mx-2" />
-            <button className="p-2 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors">
-              <Sparkles size={16} />
-            </button>
           </div>
         </div>
       </div>
