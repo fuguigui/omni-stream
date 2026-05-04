@@ -1,17 +1,23 @@
-import React, { useState, useRef } from 'react';
-import { Video, Monitor, Layers, Mic, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Video, Mic, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { NavItem } from '../ui/NavItem';
 
-export const LeftSidebar = () => {
-    const [searchQuery, setSearchQuery] = useState('');
-    const [activeId, setActiveId] = useState('b-roll');
-    const fileInputRef = useRef<HTMLInputElement>(null);
+// Define the shape of our props
+interface LeftSidebarProps {
+    sources: any[];
+    setSources: React.Dispatch<React.SetStateAction<any[]>>;
+    selectedSourceId: string | null;
+    onSelectSource: (id: string) => void;
+}
 
-    // Initial mock sources
-    const [sources, setSources] = useState([
-        { id: 'cam-a', icon: <Video size={18} />, label: "Main Camera A" },
-        { id: 'b-roll', icon: <Layers size={18} />, label: "B-Roll Footage" },
-    ]);
+export const LeftSidebar = ({ 
+    sources, 
+    setSources, 
+    selectedSourceId, 
+    onSelectSource 
+}: LeftSidebarProps) => {
+    const [searchQuery, setSearchQuery] = React.useState('');
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleAddClick = () => {
         fileInputRef.current?.click();
@@ -20,19 +26,23 @@ export const LeftSidebar = () => {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files) return;
-
+    
         const newEntries = Array.from(files).map(file => {
-            let icon = <Video size={18} />;
-            if (file.type.startsWith('image/')) icon = <ImageIcon size={18} />;
-            if (file.type.startsWith('audio/')) icon = <Mic size={18} />;
-
+            // Determine the type for logic later
+            let type = 'video';
+            if (file.type.startsWith('image/')) type = 'image';
+            if (file.type.startsWith('audio/')) type = 'audio';
+    
             return {
                 id: Math.random().toString(36).substr(2, 9),
-                icon: icon,
-                label: file.name
+                file: file, // CRITICAL: Store the actual browser File object
+                label: file.name,
+                type: type,
+                // Keep your icon logic
+                icon: type === 'video' ? <Video size={18} /> : <ImageIcon size={18} />
             };
         });
-
+    
         setSources(prev => [...newEntries, ...prev]);
     };
 
@@ -42,7 +52,6 @@ export const LeftSidebar = () => {
 
     return (
         <aside className="w-64 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">
-            {/* Moved Floating Controls here as a Top Item */}
             <div className="p-4 border-b border-white/5">
                 <div className="flex items-center bg-[#1A1A1A] rounded-xl p-1.5 border border-white/10 shadow-lg">
                     <button
@@ -57,7 +66,6 @@ export const LeftSidebar = () => {
                     </button>
                 </div>
 
-                {/* Hidden File Input */}
                 <input
                     type="file"
                     ref={fileInputRef}
@@ -70,17 +78,30 @@ export const LeftSidebar = () => {
 
             <div className="p-4 flex-1 overflow-y-auto">
                 <div className="flex gap-6 mb-6 border-b border-white/5 pb-2 text-sm font-medium">
-                    <button className="text-white relative after:absolute after:bottom-[-9px] after:left-0 after:right-0 after:h-[2px] after:bg-white">Sources</button>
+                    <button className="text-white relative after:absolute after:bottom-[-9px] after:left-0 after:right-0 after:h-[2px] after:bg-white">
+                        Sources
+                    </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
                 </div>
 
                 <nav className="space-y-1">
                     {filteredSources.map((source) => (
-                        <div key={source.id} onClick={() => setActiveId(source.id)}>
+                        <div
+                            key={source.id}
+                            draggable
+                            onDragStart={(e) => {
+                                // 2. Attach data to the drag event
+                                e.dataTransfer.setData("sourceId", source.id);
+                                e.dataTransfer.setData("label", source.label);
+                                e.dataTransfer.effectAllowed = "copy";
+                              }}
+                              onClick={() => onSelectSource(source.id)}
+                              className="cursor-grab active:cursor-grabbing"
+                        >
                             <NavItem
                                 icon={source.icon}
                                 label={source.label}
-                                active={activeId === source.id}
+                                active={selectedSourceId === source.id}
                             />
                         </div>
                     ))}

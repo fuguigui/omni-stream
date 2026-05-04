@@ -40,7 +40,7 @@ const App: React.FC = () => {
   return (
     <div className="flex flex-col w-screen h-screen bg-[#0F0F0F] text-[#E0E0E0] overflow-hidden">
       <VideoEditor />
-      <h1 className="text-3xl font-bold mb-6">OmniStream</h1>
+      {/* <h1 className="text-3xl font-bold mb-6">OmniStream</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -67,7 +67,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-      </div>
+      </div> */}
     </div>
   );
 };

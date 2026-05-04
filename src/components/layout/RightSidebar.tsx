@@ -1,54 +1,68 @@
-import React, { useState } from 'react';
-import { Plus, ChevronDown } from 'lucide-react';
-import { LayerItem } from '../ui/LayerItem';
+import React from 'react';
+import { Plus, Eye, EyeOff, Trash2 } from 'lucide-react';
 
-export const RightSidebar = () => {
-  const [opacity, setOpacity] = useState(100);
-  const [activeLayer, setActiveLayer] = useState('cam-main');
+export const RightSidebar = ({ tracks, setTracks }: any) => {
+  
+  const toggleVisibility = (id: string) => {
+    setTracks((prev: any) => prev.map((t: any) => 
+      t.id === id ? { ...t, isDisplayed: !t.isDisplayed } : t
+    ));
+  };
+
+  const deleteTrack = (id: string) => {
+    setTracks((prev: any) => {
+        const trackToDelete = prev.find((t: any) => t.id === id);
+        
+        // Clean up the memory used by the Blob URL
+        if (trackToDelete?.url) {
+            URL.revokeObjectURL(trackToDelete.url);
+        }
+        
+        return prev.filter((t: any) => t.id !== id);
+    });
+};
 
   return (
-    <aside className="w-72 border-l border-white/5 bg-[#121212] p-5 flex flex-col gap-8 shrink-0">
-      <div className="flex bg-black/40 p-1.5 rounded-xl border border-white/5">
-        <button className="flex-1 py-2 text-xs font-bold bg-[#262626] text-white rounded-lg shadow-sm">Layers</button>
-        <button className="flex-1 py-2 text-xs font-bold text-gray-500 hover:text-gray-300">Properties</button>
+    <aside className="w-72 border-l border-white/5 bg-[#121212] p-5 flex flex-col shrink-0">
+      <div className="flex items-center justify-between mb-5">
+        <span className="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Layers</span>
+        <button className="p-1 hover:bg-white/5 rounded-md"><Plus size={14} /></button>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-5">
-          <span className="text-[10px] uppercase tracking-[0.2em] text-gray-500 font-bold">Workspace 1</span>
-          <button className="p-1 hover:bg-white/5 rounded-md"><Plus size={14} className="text-gray-500" /></button>
-        </div>
-        
-        <div className="space-y-3">
-          <div onClick={() => setActiveLayer('pip')}>
-            <LayerItem label="Overlay PIP" image="image_aa1178.jpg" active={activeLayer === 'pip'} />
-          </div>
-          <div onClick={() => setActiveLayer('cam-main')}>
-            <LayerItem label="Main Studio Cam" active={activeLayer === 'cam-main'} />
-          </div>
-        </div>
-      </div>
+      <div className="space-y-2">
+        {tracks.map((track: any) => (
+          <div 
+            key={track.id} 
+            className="flex items-center gap-3 p-2 bg-white/5 rounded-lg border border-white/10 group"
+          >
+            {/* Thumbnail Preview */}
+            <div className="w-10 h-6 bg-black rounded flex-shrink-0 overflow-hidden">
+              {track.type?.startsWith('image') ? (
+                <img src={track.url} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-blue-900/20" />
+              )}
+            </div>
 
-      <div className="pt-6 border-t border-white/5 space-y-6">
-        <div className="space-y-4">
-          <div className="flex justify-between text-xs font-medium">
-            <span className="text-gray-400">Opacity</span>
-            <span className="text-white">{opacity}%</span>
-          </div>
-          <input 
-            type="range" 
-            className="w-full h-1.5 bg-white/5 rounded-lg appearance-none cursor-pointer accent-blue-600" 
-            value={opacity} 
-            onChange={(e) => setOpacity(parseInt(e.target.value))} 
-          />
-        </div>
+            <span className="flex-1 text-xs truncate">{track.label}</span>
 
-        <div className="space-y-3">
-          <span className="text-xs font-medium text-gray-400">Blend Mode</span>
-          <button className="w-full flex items-center justify-between px-4 py-3 bg-[#1A1A1A] border border-white/5 rounded-xl text-xs hover:border-white/10">
-            Normal <ChevronDown size={14} className="text-gray-600" />
-          </button>
-        </div>
+            {/* Visibility Toggle */}
+            <button 
+              onClick={() => toggleVisibility(track.id)}
+              className={`p-1.5 rounded hover:bg-white/10 ${track.isDisplayed ? 'text-blue-400' : 'text-gray-600'}`}
+            >
+              {track.isDisplayed ? <Eye size={14} /> : <EyeOff size={14} />}
+            </button>
+
+            {/* Delete Button */}
+            <button 
+              onClick={() => deleteTrack(track.id)}
+              className="p-1.5 rounded hover:bg-red-500/20 text-gray-600 hover:text-red-500 transition-colors"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        ))}
       </div>
     </aside>
   );
