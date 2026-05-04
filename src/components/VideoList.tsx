@@ -20,32 +20,39 @@ const VideoList: React.FC<VideoListProps> = ({ videos, onDisplay, onDelete }) =>
 
   return (
     <div className="mt-6">
-      <h2 className="text-xl font-bold mb-4">Video List</h2>
-      <div className="space-y-2">
-        {videos.map((video) => (
-          <div
-            key={video.id}
-            className="flex items-center justify-between bg-white p-4 rounded shadow"
-          >
-            <span className="text-gray-800">{video.name}</span>
-            <div className="flex space-x-2">
-              <button
-                onClick={() => onDisplay(video)}
-                className="bg-green-500 text-white px-3 py-2 rounded flex items-center space-x-1 hover:bg-green-600"
-              >
-                <Eye size={18} />
-                <span>Display</span>
-              </button>
-              <button
-                onClick={() => onDelete(video.id)}
-                className="bg-red-500 text-white px-3 py-2 rounded flex items-center space-x-1 hover:bg-red-600"
-              >
-                <Trash2 size={18} />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        ))}
+      <h2 className="text-xl font-bold mb-4">Added Videos</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full bg-white rounded shadow">
+          <thead>
+            <tr className="bg-gray-300 border-b">
+              <th className="px-6 py-3 text-center font-semibold text-gray-800">Video Name</th>
+              <th className="px-6 py-3 text-center font-semibold text-gray-800">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {videos.map((video) => (
+              <tr key={video.id} className="border-b hover:bg-gray-100 transition">
+                <td className="px-6 py-4 text-center text-gray-800">{video.name}</td>
+                <td className="px-6 py-4 text-center space-x-2 flex justify-center">
+                  <button
+                    onClick={() => onDisplay(video)}
+                    className="bg-gray-400 text-white px-3 py-2 rounded flex items-center space-x-1 hover:bg-green-500 transition-colors"
+                  >
+                    <Eye size={18} />
+                    <span>Display</span>
+                  </button>
+                  <button
+                    onClick={() => onDelete(video.id)}
+                    className="bg-gray-400 text-white px-3 py-2 rounded flex items-center space-x-1 hover:bg-red-500 transition-colors"
+                  >
+                    <Trash2 size={18} />
+                    <span>Delete</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
