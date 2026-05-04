@@ -16,19 +16,81 @@ interface CanvasProps {
     sources: any[]; // We need access to the sources to find the file
 }
 
+const VideoLayer = ({ src, isPlaying, startTime, masterTime, volume, isMuted }: any) => {
+    const videoRef = React.useRef<HTMLVideoElement>(null);
+
+    // 1. Handle Play/Pause
+    useEffect(() => {
+        if (!videoRef.current) return;
+
+        if (isPlaying) {
+            // When starting, ensure we are at the correct offset
+            videoRef.current.currentTime = masterTime - startTime;
+            videoRef.current.play().catch(() => { });
+        } else {
+            videoRef.current.pause();
+        }
+    }, [isPlaying]);
+
+    // 2. Handle Volume/Mute
+    useEffect(() => {
+        if (videoRef.current) {
+            videoRef.current.volume = volume;
+            videoRef.current.muted = isMuted;
+        }
+    }, [volume, isMuted]);
+
+    // 3. Optimized Sync Logic
+    useEffect(() => {
+        if (!videoRef.current) return;
+
+        const targetTime = masterTime - startTime;
+        const actualTime = videoRef.current.currentTime;
+        const drift = Math.abs(actualTime - targetTime);
+
+        // If playing, only snap if the drift is huge (over 0.5s)
+        // If paused (scrubbing), snap immediately for responsiveness
+        if (!isPlaying || drift > 0.5) {
+            videoRef.current.currentTime = targetTime;
+        }
+    }, [masterTime, isPlaying, startTime]);
+
+    return (
+        <video
+            ref={videoRef}
+            src={src}
+            className="absolute inset-0 w-full h-full object-contain z-10"
+            playsInline
+            disablePictureInPicture
+        />
+    );
+};
 
 export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const maxDuration = 300;
+    // New Volume States
+    const [volume, setVolume] = React.useState(1);
+    const [isMuted, setIsMuted] = React.useState(false);
+    const toggleMute = () => setIsMuted(!isMuted);
 
     useEffect(() => {
-        let interval: any;
-        if (isPlaying && masterTime < maxDuration) {
-            interval = setInterval(() => setMasterTime((prev) => prev + 0.1), 100);
-        }
-        return () => clearInterval(interval);
-    }, [isPlaying, masterTime]);
+        let requestRef: number;
+        let lastTime = performance.now();
+
+        const animate = (now: number) => {
+            if (isPlaying) {
+                const deltaTime = (now - lastTime) / 1000; // convert to seconds
+                setMasterTime((prev) => prev + deltaTime);
+            }
+            lastTime = now;
+            requestRef = requestAnimationFrame(animate);
+        };
+
+        requestRef = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(requestRef);
+    }, [isPlaying]);
 
     // Inside Canvas.tsx
     const handleDrop = (e: React.DragEvent) => {
@@ -87,31 +149,47 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     </div>
 
                     {/* Render Active Layers */}
-                    {tracks.map((track) => {
+                    {tracks.map((track: any) => {
                         const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
 
-                        if (!isVisible) return null;
+                        // Only render if within the time range AND visibility is toggled on
+                        if (!isVisible || !track.isDisplayed) return null;
 
-                        // If it's the PIP image we've been using
-                        if (track.label === "Overlay PIP") {
+                        // Handle Video Files
+                        if (track.type?.startsWith('video')) {
                             return (
-                                <img
+                                <VideoLayer
                                     key={track.id}
-                                    src="image_a6f6a1.jpg"
-                                    className="absolute bottom-4 right-4 w-64 rounded-lg border border-white/20 shadow-2xl z-20 animate-in fade-in zoom-in duration-300"
-                                    alt={track.label}
+                                    src={track.url}
+                                    isPlaying={isPlaying} // Pass the master play state
+                                    startTime={track.startTime}
+                                    masterTime={masterTime}
+                                    volume={volume}    // Pass Volume
+                                    isMuted={isMuted}  // Pass Mute State
                                 />
                             );
                         }
 
-                        // Generic Media Rendering
+                        // Handle Image Files
+                        if (track.type?.startsWith('image')) {
+                            return (
+                                <img
+                                    key={track.id}
+                                    src={track.url}
+                                    alt={track.label}
+                                    className="absolute inset-0 w-full h-full object-contain z-10"
+                                />
+                            );
+                        }
+
+                        // Fallback for audio or unknown types (shows a visual indicator)
                         return (
                             <div
                                 key={track.id}
                                 className="absolute inset-0 flex items-center justify-center bg-blue-500/10 border-2 border-blue-500/20"
                             >
                                 <span className="text-xs font-bold text-blue-400 uppercase tracking-widest bg-black/40 px-4 py-2 rounded-lg">
-                                    {track.label}
+                                    {track.label} (Audio Only)
                                 </span>
                             </div>
                         );
@@ -137,7 +215,30 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     </button>
                     <span className="text-sm font-mono text-blue-400 font-bold">{formatTime(masterTime)}</span>
                     <div className="flex-1" />
-                    <Volume2 size={18} className="text-gray-500 hover:text-white cursor-pointer" />
+                    {/* Volume Controls */}
+                    <div className="flex items-center gap-2 group relative">
+                        <button onClick={toggleMute}>
+                            {isMuted || volume === 0 ? (
+                                <Volume2 size={18} className="text-red-400 cursor-pointer" />
+                            ) : (
+                                <Volume2 size={18} className="text-gray-500 hover:text-white cursor-pointer" />
+                            )}
+                        </button>
+
+                        {/* Volume Slider - Appears on hover */}
+                        <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.01"
+                            value={isMuted ? 0 : volume}
+                            onChange={(e) => {
+                                setVolume(parseFloat(e.target.value));
+                                if (isMuted) setIsMuted(false);
+                            }}
+                            className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                        />
+                    </div>
                     <Settings size={18} className="text-gray-500 hover:text-white cursor-pointer" />
                 </div>
 
