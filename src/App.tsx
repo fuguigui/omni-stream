@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import DragDropZone from "./components/DragDropZone";
 import VideoPlayer from "./components/VideoPlayer";
 import VideoList from "./components/VideoList";
+import VideoEditor from "./components/VideoEditor";
 import PlaybackControls from "./components/PlaybackControls";
 
 interface Video {
@@ -37,13 +38,14 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4">
+    <div className="flex flex-col w-screen h-screen bg-[#0F0F0F] text-[#E0E0E0] overflow-hidden">
+      <VideoEditor />
       <h1 className="text-3xl font-bold mb-6">OmniStream</h1>
-      
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <DragDropZone onFileSelect={handleFileSelect} />
-          
+
 
           {!videoUrl && videos.length > 0 && (
             <p className="text-center text-gray-500 mt-6">Select a video to play</p>
@@ -58,22 +60,13 @@ const App: React.FC = () => {
         </div>
 
         {videoUrl && (
-            <div className="mt-6">
-              <div className="mb-4">
-                <VideoPlayer videoUrl={videoUrl} videoRef={videoRef}/>
-                {/* <video
-                  ref={videoRef}
-                  src={videoUrl}
-                  controls
-                  className="w-full h-auto rounded shadow"
-                >
-                  Your browser does not support the video tag.
-                </video> */}
-              </div>
-             {/* <PlaybackControls videoRef={videoRef} />  */}
+          <div className="mt-6">
+            <div className="mb-4">
+              <VideoPlayer videoUrl={videoUrl} videoRef={videoRef} />
             </div>
-          )}
-          
+          </div>
+        )}
+
       </div>
     </div>
   );
