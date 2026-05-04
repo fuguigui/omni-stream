@@ -16,8 +16,34 @@ interface CanvasProps {
     sources: any[]; // We need access to the sources to find the file
 }
 
-const VideoLayer = ({ src, isPlaying, startTime, masterTime, volume, isMuted }: any) => {
+const getMediaDuration = (file: File): Promise<number> => {
+    return new Promise((resolve) => {
+        // Only attempt to get duration for video/audio
+        if (!file.type.startsWith('video') && !file.type.startsWith('audio')) {
+            resolve(10); // Default 10s for images
+            return;
+        }
+
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            window.URL.revokeObjectURL(video.src);
+            resolve(video.duration);
+        };
+        video.onerror = () => resolve(30); // Fallback if loading fails
+        video.src = URL.createObjectURL(file);
+    });
+};
+
+const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate, volume, isMuted }: any) => {
     const videoRef = React.useRef<HTMLVideoElement>(null);
+
+    // Sync Playback Rate
+    useEffect(() => {
+        if (videoRef.current) {
+            videoRef.current.playbackRate = playbackRate;
+        }
+    }, [playbackRate]);
 
     // 1. Handle Play/Pause
     useEffect(() => {
@@ -62,6 +88,7 @@ const VideoLayer = ({ src, isPlaying, startTime, masterTime, volume, isMuted }: 
             className="absolute inset-0 w-full h-full object-contain z-10"
             playsInline
             disablePictureInPicture
+            muted={isMuted}
         />
     );
 };
@@ -69,20 +96,24 @@ const VideoLayer = ({ src, isPlaying, startTime, masterTime, volume, isMuted }: 
 export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
+    const [playbackRate, setPlaybackRate] = React.useState(1.0); // Default speed
     const maxDuration = 300;
     // New Volume States
     const [volume, setVolume] = React.useState(1);
     const [isMuted, setIsMuted] = React.useState(false);
     const toggleMute = () => setIsMuted(!isMuted);
+    const [speedInput, setSpeedInput] = React.useState("1.0");
 
+    // Optimized Clock using requestAnimationFrame and PlaybackRate
     useEffect(() => {
         let requestRef: number;
         let lastTime = performance.now();
 
         const animate = (now: number) => {
             if (isPlaying) {
-                const deltaTime = (now - lastTime) / 1000; // convert to seconds
-                setMasterTime((prev) => prev + deltaTime);
+                const deltaTime = (now - lastTime) / 1000;
+                // Scale the time progression by the playback rate
+                setMasterTime((prev) => prev + (deltaTime * playbackRate));
             }
             lastTime = now;
             requestRef = requestAnimationFrame(animate);
@@ -90,10 +121,10 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
         requestRef = requestAnimationFrame(animate);
         return () => cancelAnimationFrame(requestRef);
-    }, [isPlaying]);
+    }, [isPlaying, playbackRate]);
 
     // Inside Canvas.tsx
-    const handleDrop = (e: React.DragEvent) => {
+    const handleDrop = async (e: React.DragEvent) => {
         e.preventDefault();
 
         const sourceId = e.dataTransfer.getData("sourceId");
@@ -109,6 +140,9 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             return;
         }
 
+        // Await the real duration of the file
+        const realDuration = await getMediaDuration(source.file);
+
         const newTrack = {
             id: Math.random().toString(36).substr(2, 9),
             label: source.label,
@@ -116,7 +150,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             // This creates a temporary internal URL (blob:http://...)
             url: URL.createObjectURL(source.file),
             startTime: masterTime,
-            duration: 30,
+            duration: realDuration,
             isDisplayed: true,
         };
 
@@ -164,6 +198,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                                     isPlaying={isPlaying} // Pass the master play state
                                     startTime={track.startTime}
                                     masterTime={masterTime}
+                                    playbackRate={playbackRate} // Pass speed to video
                                     volume={volume}    // Pass Volume
                                     isMuted={isMuted}  // Pass Mute State
                                 />
@@ -238,6 +273,45 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                             }}
                             className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                         />
+                    </div>
+                    {/* Custom Playback Speed Input */}
+                    <div className="flex items-center gap-2 px-3 border-r border-white/10 mr-2 group">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase select-none">Speed</span>
+                        <div className="relative flex items-center">
+                            <input
+                                type="text" // Change to text to allow full control over typing
+                                value={speedInput}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+
+                                    // Allow only numbers and a single decimal point
+                                    if (val === "" || /^[0-9]*\.?[0-9]*$/.test(val)) {
+                                        setSpeedInput(val);
+
+                                        const num = parseFloat(val);
+                                        // Only update the actual playback engine if the number is valid and in range
+                                        if (!isNaN(num) && num >= 0.1 && num <= 2.0) {
+                                            setPlaybackRate(num);
+                                        }
+                                    }
+                                }}
+                                onBlur={() => {
+                                    // When user clicks away, format the number nicely
+                                    const num = parseFloat(speedInput);
+                                    if (isNaN(num) || num < 0.1) {
+                                        setPlaybackRate(0.1);
+                                        setSpeedInput("0.1");
+                                    } else if (num > 2.0) {
+                                        setPlaybackRate(2.0);
+                                        setSpeedInput("2.0");
+                                    } else {
+                                        setSpeedInput(num.toFixed(1)); // Format to 1.0, 0.2, etc.
+                                    }
+                                }}
+                                className="w-12 bg-[#1A1A1A] text-xs text-blue-400 font-mono outline-none border border-white/5 rounded px-1 py-0.5 focus:border-blue-500/50 transition-all text-center"
+                            />
+                            <span className="absolute right-1 text-[10px] text-gray-600 pointer-events-none">x</span>
+                        </div>
                     </div>
                     <Settings size={18} className="text-gray-500 hover:text-white cursor-pointer" />
                 </div>
