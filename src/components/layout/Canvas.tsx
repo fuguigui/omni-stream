@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Pause, Volume2, Settings } from 'lucide-react';
+import { VideoLayer } from '../ui/VideoLayer';
 
 interface Track {
     id: string;
@@ -35,64 +36,6 @@ const getMediaDuration = (file: File): Promise<number> => {
     });
 };
 
-const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate, volume, isMuted }: any) => {
-    const videoRef = React.useRef<HTMLVideoElement>(null);
-
-    // Sync Playback Rate
-    useEffect(() => {
-        if (videoRef.current) {
-            videoRef.current.playbackRate = playbackRate;
-        }
-    }, [playbackRate]);
-
-    // 1. Handle Play/Pause
-    useEffect(() => {
-        if (!videoRef.current) return;
-
-        if (isPlaying) {
-            // When starting, ensure we are at the correct offset
-            videoRef.current.currentTime = masterTime - startTime;
-            videoRef.current.play().catch(() => { });
-        } else {
-            videoRef.current.pause();
-        }
-    }, [isPlaying]);
-
-    // 2. Handle Volume/Mute
-    useEffect(() => {
-        if (videoRef.current) {
-            videoRef.current.volume = volume;
-            videoRef.current.muted = isMuted;
-        }
-    }, [volume, isMuted]);
-
-    // 3. Optimized Sync Logic
-    useEffect(() => {
-        if (!videoRef.current) return;
-
-        const targetTime = masterTime - startTime;
-        const actualTime = videoRef.current.currentTime;
-        const drift = Math.abs(actualTime - targetTime);
-
-        // If playing, only snap if the drift is huge (over 0.5s)
-        // If paused (scrubbing), snap immediately for responsiveness
-        if (!isPlaying || drift > 0.5) {
-            videoRef.current.currentTime = targetTime;
-        }
-    }, [masterTime, isPlaying, startTime]);
-
-    return (
-        <video
-            ref={videoRef}
-            src={src}
-            className="absolute inset-0 w-full h-full object-contain z-10"
-            playsInline
-            disablePictureInPicture
-            muted={isMuted}
-        />
-    );
-};
-
 export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
@@ -123,7 +66,6 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         return () => cancelAnimationFrame(requestRef);
     }, [isPlaying, playbackRate]);
 
-    // Inside Canvas.tsx
     const handleDrop = async (e: React.DragEvent) => {
         e.preventDefault();
 
@@ -175,13 +117,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         >
             {/* 1. ACTUAL VISUAL CANVAS */}
             <div className="flex-[2] flex items-center justify-center p-4 relative overflow-hidden">
-                <div className="relative aspect-video w-full max-w-4xl bg-[#111] rounded-2xl overflow-hidden shadow-2xl border border-white/5">
-
-                    {/* Master Playhead Time Overlay */}
-                    <div className="absolute top-4 left-4 bg-black/60 px-3 py-1 rounded-full text-[10px] font-mono backdrop-blur-md z-50 text-blue-400 border border-white/10">
-                        {formatTime(masterTime)}
-                    </div>
-
+                <div className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5">
                     {/* Render Active Layers */}
                     {tracks.map((track: any) => {
                         const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
@@ -317,7 +253,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                    {tracks.map((track) => {
+                    {tracks.filter((t: any) => t.isDisplayed).map((track) => {
                         const isActive = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
                         const progress = isActive
                             ? ((masterTime - track.startTime) / track.duration) * 100
