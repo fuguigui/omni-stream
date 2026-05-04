@@ -40,7 +40,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const [playbackRate, setPlaybackRate] = React.useState(1.0); // Default speed
-    const maxDuration = 300;
+    let maxDuration: number = Math.max(...tracks.map(t => t.startTime + t.duration), 0); // Ensure at least 60s timeline
     // New Volume States
     const [volume, setVolume] = React.useState(1);
     const [isMuted, setIsMuted] = React.useState(false);
@@ -121,6 +121,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     {/* Render Active Layers */}
                     {tracks.map((track: any) => {
                         const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
+                        maxDuration = Math.max(maxDuration, track.startTime + track.duration);
 
                         // Only render if within the time range AND visibility is toggled on
                         if (!isVisible || !track.isDisplayed) return null;
