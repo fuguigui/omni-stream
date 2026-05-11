@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 
-export const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate, volume, isMuted }: any) => {
+export const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate, volume, isMuted, isMirrored }: any) => {
     const videoRef = React.useRef<HTMLVideoElement>(null);
 
     // Sync Playback Rate
@@ -50,6 +50,10 @@ export const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate
         <video
             ref={videoRef}
             src={src}
+            style={{ 
+                transform: isMirrored ? 'scaleX(-1)' : 'none',
+                transition: 'transform 0.3s ease' // Optional: smooth transition when clicking
+            }}
             className="absolute inset-0 w-full h-full object-contain z-10"
             playsInline
             disablePictureInPicture

@@ -10,6 +10,7 @@ interface Track {
     file?: File; // Added to store the actual file reference
     type?: 'video' | 'image' | 'audio';
     isMuted: boolean; // New property to track mute state per track
+    isMirrored: boolean;
 }
 
 interface CanvasProps {
@@ -161,6 +162,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                                     playbackRate={playbackRate} // Pass speed to video
                                     volume={volume}    // Pass Volume
                                     isMuted={!track.isMuted ? isMuted : true}  // Pass Mute State
+                                    isMirrored={track.isMirrored}
                                 />
                             );
                         }

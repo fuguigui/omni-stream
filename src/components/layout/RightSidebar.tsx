@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Eye, EyeOff, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { Plus, Eye, EyeOff, Trash2, Volume2, VolumeX, FlipHorizontal } from 'lucide-react';
 
 export const RightSidebar = ({ tracks, setTracks }: any) => {
 
@@ -58,6 +58,19 @@ export const RightSidebar = ({ tracks, setTracks }: any) => {
                             className={`p-1.5 rounded hover:bg-white/10 ${track.isDisplayed ? 'text-blue-400' : 'text-gray-600'}`}
                         >
                             {track.isDisplayed ? <Eye size={14} /> : <EyeOff size={14} />}
+                        </button>
+
+                        {/* Mirror Flip Button */}
+                        <button
+                            onClick={() => {
+                                setTracks(prev => prev.map(t =>
+                                    t.id === track.id ? { ...t, isMirrored: !t.isMirrored } : t
+                                ));
+                            }}
+                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${track.isMirrored ? 'text-blue-400' : 'text-gray-500'}`}
+                            title="Mirror Flip"
+                        >
+                            <FlipHorizontal size={14} />
                         </button>
 
                         {/* Mute Toggle */}
