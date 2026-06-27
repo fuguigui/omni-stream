@@ -5,8 +5,8 @@ import { Canvas } from './components/layout/Canvas';
 import { RightSidebar } from './components/layout/RightSidebar';
 
 const App: React.FC = () => {
-  const [sources, setSources] = useState([]);
-  const [tracks, setTracks] = useState([]);
+  const [sources, setSources] = useState<any[]>([]);
+  const [tracks, setTracks] = useState<any[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
 
   return (
