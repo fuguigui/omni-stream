@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Play, Pause, Volume2, VolumeX, Maximize } from 'lucide-react';
 import { VideoLayer } from '../ui/VideoLayer';
+import type { MediaFile } from "../../types";
 
 interface Track {
     id: string;
@@ -16,7 +17,7 @@ interface Track {
 interface CanvasProps {
     tracks: any[];
     setTracks: React.Dispatch<React.SetStateAction<any[]>>;
-    sources: any[]; // We need access to the sources to find the file
+    sources: MediaFile[]; // We need access to the sources to find the file
 }
 
 const getMediaDuration = (file: File): Promise<number> => {

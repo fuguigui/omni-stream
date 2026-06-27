@@ -1,11 +1,12 @@
 import React, { useRef } from 'react';
 import { Video, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { NavItem } from '../ui/NavItem';
+import type { MediaFile } from "../../types";
 
 // Define the shape of our props
 interface LeftSidebarProps {
-    sources: any[];
-    setSources: React.Dispatch<React.SetStateAction<any[]>>;
+    sources: MediaFile[];
+    setSources: React.Dispatch<React.SetStateAction<MediaFile[]>>;
     selectedSourceId: string | null;
     onSelectSource: (id: string) => void;
 }
@@ -38,7 +39,6 @@ export const LeftSidebar = ({
                 file: file, // CRITICAL: Store the actual browser File object
                 label: file.name,
                 type: type,
-                // Keep your icon logic
                 icon: type === 'video' ? <Video size={18} /> : <ImageIcon size={18} />
             };
         });

@@ -15,11 +15,10 @@ export const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate
         if (!videoRef.current) return;
 
         if (isPlaying) {
-            // When starting, ensure we are at the correct offset
-            videoRef.current.currentTime = masterTime - startTime;
             videoRef.current.play().catch(() => { });
         } else {
             videoRef.current.pause();
+            videoRef.current.currentTime = Math.max(0, masterTime - startTime); // Snap to the correct time when paused
         }
     }, [isPlaying, masterTime, startTime]);
 
