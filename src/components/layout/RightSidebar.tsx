@@ -1,4 +1,3 @@
-import React from 'react';
 import { Plus, Eye, EyeOff, Trash2, Volume2, VolumeX, FlipHorizontal } from 'lucide-react';
 
 export const RightSidebar = ({ tracks, setTracks }: any) => {
@@ -63,7 +62,7 @@ export const RightSidebar = ({ tracks, setTracks }: any) => {
                         {/* Mirror Flip Button */}
                         <button
                             onClick={() => {
-                                setTracks(prev => prev.map(t =>
+                                setTracks((prev: any[]) => prev.map(t =>
                                     t.id === track.id ? { ...t, isMirrored: !t.isMirrored } : t
                                 ));
                             }}

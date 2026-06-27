@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Video, Mic, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { Video, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { NavItem } from '../ui/NavItem';
 
 // Define the shape of our props
