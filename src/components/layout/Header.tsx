@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ChevronDown, Share2, LogOut, Settings, Link, Play, MousePointer2, Crop, Type } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, LogOut, Settings, Play, MousePointer2, Crop, Type } from 'lucide-react';
 
 const ACTIVE_VIEWERS = [
   { id: 1, name: 'Alice', avatar: 'https://i.pravatar.cc/100?u=1' },

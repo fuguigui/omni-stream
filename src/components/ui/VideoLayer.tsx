@@ -21,7 +21,7 @@ export const VideoLayer = ({ src, isPlaying, startTime, masterTime, playbackRate
         } else {
             videoRef.current.pause();
         }
-    }, [isPlaying]);
+    }, [isPlaying, masterTime, startTime]);
 
     // 2. Handle Volume/Mute
     useEffect(() => {
