@@ -1,29 +1,36 @@
 import { Plus, Eye, EyeOff, Trash2, Volume2, VolumeX, FlipHorizontal } from 'lucide-react';
+import type { Track } from "../../types";
 
-export const RightSidebar = ({ tracks, setTracks }: any) => {
+// Define the shape of the right side props
+interface RightSidebarProps {
+    tracks: Track[];
+    setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
+}
+
+export const RightSidebar = ({ tracks, setTracks }: RightSidebarProps) => {
 
     const toggleVisibility = (id: string) => {
-        setTracks((prev: any) => prev.map((t: any) =>
+        setTracks(prev => prev.map((t: Track) =>
             t.id === id ? { ...t, isDisplayed: !t.isDisplayed } : t
         ));
     };
 
     const toggleMute = (id: string) => {
-        setTracks((prev: any) => prev.map((t: any) =>
+        setTracks(prev => prev.map((t: Track) =>
             t.id === id ? { ...t, isMuted: !t.isMuted } : t
         ));
     };
 
     const deleteTrack = (id: string) => {
-        setTracks((prev: any) => {
-            const trackToDelete = prev.find((t: any) => t.id === id);
+        setTracks(prev => {
+            const trackToDelete = prev.find(t => t.id === id);
 
             // Clean up the memory used by the Blob URL
             if (trackToDelete?.url) {
                 URL.revokeObjectURL(trackToDelete.url);
             }
 
-            return prev.filter((t: any) => t.id !== id);
+            return prev.filter(t => t.id !== id);
         });
     };
 
@@ -35,7 +42,7 @@ export const RightSidebar = ({ tracks, setTracks }: any) => {
             </div>
 
             <div className="space-y-2">
-                {tracks.map((track: any) => (
+                {tracks.map(track => (
                     <div
                         key={track.id}
                         className="flex items-center gap-3 p-2 bg-white/5 rounded-lg border border-white/10 group"
@@ -62,7 +69,7 @@ export const RightSidebar = ({ tracks, setTracks }: any) => {
                         {/* Mirror Flip Button */}
                         <button
                             onClick={() => {
-                                setTracks((prev: any[]) => prev.map(t =>
+                                setTracks(prev => prev.map(t =>
                                     t.id === track.id ? { ...t, isMirrored: !t.isMirrored } : t
                                 ));
                             }}

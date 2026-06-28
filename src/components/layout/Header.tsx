@@ -47,11 +47,11 @@ export const Header = () => {
       </div>
 
       <div className="flex items-center gap-4">
-        <div className="flex -space-x-2">
+        {/* <div className="flex -space-x-2">
           {ACTIVE_VIEWERS.slice(0, 2).map(v => (
             <img key={v.id} src={v.avatar} className="w-7 h-7 rounded-full border-2 border-[#141414]" alt={v.name} />
           ))}
-        </div>
+        </div> */}
         <button 
           onClick={handleShare}
           className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${

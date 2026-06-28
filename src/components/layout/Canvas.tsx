@@ -1,22 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Play, Pause, Volume2, VolumeX, Maximize } from 'lucide-react';
 import { VideoLayer } from '../ui/VideoLayer';
-import type { MediaFile } from "../../types";
-
-interface Track {
-    id: string;
-    label: string;
-    startTime: number;
-    duration: number;
-    file?: File; // Added to store the actual file reference
-    type?: 'video' | 'image' | 'audio';
-    isMuted: boolean; // New property to track mute state per track
-    isMirrored: boolean;
-}
+import type { MediaFile, Track } from "../../types";
 
 interface CanvasProps {
-    tracks: any[];
-    setTracks: React.Dispatch<React.SetStateAction<any[]>>;
+    tracks: Track[];
+    setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
     sources: MediaFile[]; // We need access to the sources to find the file
 }
 
@@ -99,9 +88,11 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             duration: realDuration,
             isDisplayed: true,
             isMuted: false, // Default to not muted
+            isMirrored: false, // Default to not mirrored
         };
 
-        setTracks((prev: any) => [...prev, newTrack]);
+        setTracks(prev => [...prev, newTrack]);
+        // setTracks(prev => [...prev, newTrack]);
     };
 
     const updateTrack = (id: string, updates: Partial<Track>) => {
@@ -144,7 +135,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             <div className="flex-[2] flex items-center justify-center p-4 relative overflow-hidden">
                 <div ref={previewContainerRef} className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5">
                     {/* Render Active Layers */}
-                    {tracks.map((track: any) => {
+                    {tracks.map(track => {
                         const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
                         // Only render if within the time range AND visibility is toggled on
                         if (!isVisible || !track.isDisplayed) return null;
@@ -307,7 +298,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                    {tracks.filter((t: any) => t.isDisplayed).map((track) => {
+                    {tracks.filter(t => t.isDisplayed).map((track) => {
                         const isActive = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
                         const progress = isActive
                             ? ((masterTime - track.startTime) / track.duration) * 100

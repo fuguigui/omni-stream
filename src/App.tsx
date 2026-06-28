@@ -3,11 +3,11 @@ import { Header } from './components/layout/Header';
 import { LeftSidebar } from './components/layout/LeftSidebar';
 import { Canvas } from './components/layout/Canvas';
 import { RightSidebar } from './components/layout/RightSidebar';
-import type { MediaFile } from "./types";
+import type { MediaFile, Track } from "./types";
 
 const App: React.FC = () => {
   const [sources, setSources] = useState<MediaFile[]>([]);
-  const [tracks, setTracks] = useState<any[]>([]);
+  const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
 
   return (
