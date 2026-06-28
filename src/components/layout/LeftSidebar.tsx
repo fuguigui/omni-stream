@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Video, Search, Plus, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { Video, Search, Plus, Music, Image as ImageIcon } from 'lucide-react';
 import { NavItem } from '../ui/NavItem';
 import type { MediaFile } from "../../types";
 
@@ -10,6 +10,13 @@ interface LeftSidebarProps {
     selectedSourceId: string | null;
     onSelectSource: (id: string) => void;
 }
+
+// Map each type directly to its respective icon component
+const iconMap = {
+    video: <Video size={18} />,
+    image: <ImageIcon size={18} />,
+    audio: <Music size={18} />
+};
 
 export const LeftSidebar = ({ 
     sources, 
@@ -39,7 +46,7 @@ export const LeftSidebar = ({
                 file: file, // CRITICAL: Store the actual browser File object
                 label: file.name,
                 type: type,
-                icon: type === 'video' ? <Video size={18} /> : <ImageIcon size={18} />
+                icon: iconMap[type]
             };
         });
     
@@ -61,9 +68,10 @@ export const LeftSidebar = ({
                         <Plus size={16} /> Add Media
                     </button>
                     <div className="w-px h-5 bg-white/10 mx-1" />
-                    <button className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors">
+                    {/* TODO: add AI extensions */}
+                    {/* <button className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors">
                         <Sparkles size={16} />
-                    </button>
+                    </button> */}
                 </div>
 
                 <input
@@ -77,12 +85,13 @@ export const LeftSidebar = ({
             </div>
 
             <div className="p-4 flex-1 overflow-y-auto">
+                {/* TODO: develop this Extension function
                 <div className="flex gap-6 mb-6 border-b border-white/5 pb-2 text-sm font-medium">
                     <button className="text-white relative after:absolute after:bottom-[-9px] after:left-0 after:right-0 after:h-[2px] after:bg-white">
                         Sources
                     </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
-                </div>
+                </div> */}
 
                 <nav className="space-y-1">
                     {filteredSources.map((source) => (
