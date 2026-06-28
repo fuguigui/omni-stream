@@ -40,6 +40,33 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [speedInput, setSpeedInput] = React.useState("1.0");
     const previewContainerRef = useRef<HTMLDivElement>(null);
 
+    // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Prevent shortcuts from triggering if the user is typing in a form input
+            if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+                return;
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                setIsPlaying(prev => !prev);
+            }
+            else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                // Go back 3 seconds (safeguarded so it doesn't go below 0)
+                setMasterTime(prev => Math.max(0, prev - 3));
+            }
+            else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                // Go forward 3 seconds (safeguarded so it doesn't pass the video end)
+                setMasterTime(prev => Math.min(maxDuration, prev + 3));
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [maxDuration]); // maxDuration dependency ensures the right arrow safeguard always stays accurate
+
     // Optimized Clock using requestAnimationFrame and PlaybackRate
     useEffect(() => {
         let requestRef: number;
@@ -77,11 +104,12 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
         // Await the real duration of the file
         const realDuration = await getMediaDuration(source.file);
-
+        // const isDisplayed = tracks.length === 0 ? true : false; // Display if it's the first track
         const newTrack = {
-            id: Math.random().toString(36).substr(2, 9),
+            id: source.id,
             label: source.label,
             type: source.type,
+            file: source.file,
             // This creates a temporary internal URL (blob:http://...)
             url: URL.createObjectURL(source.file),
             startTime: masterTime,
@@ -92,7 +120,6 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         };
 
         setTracks(prev => [...prev, newTrack]);
-        // setTracks(prev => [...prev, newTrack]);
     };
 
     const updateTrack = (id: string, updates: Partial<Track>) => {
@@ -205,7 +232,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
                     {/* Progress Fill */}
                     <div
                         className="absolute h-full bg-blue-500/30 border-r border-blue-400 transition-all duration-100"
-                        style={{ width: `${(masterTime / maxDuration) * 100}%` }}
+                        style={{ width: `${maxDuration > 0 ? (masterTime / maxDuration) * 100 : 0}%` }}
                     />
 
                     {/* Hover Indicator (Visual only) */}

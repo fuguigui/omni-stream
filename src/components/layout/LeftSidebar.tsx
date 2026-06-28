@@ -30,7 +30,7 @@ export const LeftSidebar = ({
     const handleAddClick = () => {
         fileInputRef.current?.click();
     };
-
+    // TODO: add a deduplicated operation.
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files) return;
@@ -50,7 +50,7 @@ export const LeftSidebar = ({
             };
         });
     
-        setSources(prev => [...newEntries, ...prev]);
+        setSources(prev => [...prev, ...newEntries]);
     };
 
     const filteredSources = sources.filter(s =>
