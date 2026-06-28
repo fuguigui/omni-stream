@@ -23,4 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-designs
+# Docs from daily work
+Learning.md
+worklog.md
