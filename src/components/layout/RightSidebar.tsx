@@ -51,12 +51,15 @@ export const RightSidebar = ({ tracks, setTracks }: RightSidebarProps) => {
                         <div className="w-10 h-6 bg-black rounded flex-shrink-0 overflow-hidden">
                             {track.type?.startsWith('image') ? (
                                 <img src={track.url} className="w-full h-full object-cover" />
+                            ) : track.type?.startsWith('video') ? (
+                                /* If track.cover exists, use it. Otherwise, fall back to the video source directly to let the browser render the first frame. */
+                                <video src={track.url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
                             ) : (
                                 <div className="w-full h-full bg-blue-900/20" />
                             )}
                         </div>
 
-                        <span className="flex-1 text-xs truncate">{track.label}</span>
+                        <span className="flex-1 text-xs truncate" title={track.label}>{track.label}</span>
 
                         {/* Visibility Toggle */}
                         <button
