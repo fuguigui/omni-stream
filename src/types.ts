@@ -2,7 +2,7 @@ export interface MediaFile {
     id: string; // Unique identifier for the file
     file: any; // File name
     label: string; // File URL or name
-    type?: string; // Optional file type (e.g., "video", "image", "audio")
+    type: string; // Optional file type (e.g., "video", "image", "audio")
     icon: React.ReactNode; // Icon representing the file type
 }
 
