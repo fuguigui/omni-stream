@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { CanvasMediaEngine } from '../ui/CanvasMediaEngine';
 import { VideoLayer } from '../ui/VideoLayer';
 import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
@@ -33,14 +34,12 @@ const getMediaDuration = (file: File): Promise<number> => {
 export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
-    const [playbackRate, setPlaybackRate] = React.useState(1.0); // Default speed
-    const maxDuration: number = Math.max(...tracks.map(t => t.startTime + t.duration), 0); // Ensure at least 60s timeline
-    // New Volume States
+    const [playbackRate, setPlaybackRate] = React.useState(1.0);
     const [volume, setVolume] = React.useState(1);
     const [isMuted, setIsMuted] = React.useState(false);
-    const toggleMute = () => setIsMuted(!isMuted);
-    const [speedInput, setSpeedInput] = React.useState("1.0");
+
     const previewContainerRef = useRef<HTMLDivElement>(null);
+    const maxDuration: number = Math.max(...tracks.map(t => t.startTime + t.duration), 0); // Ensure at least 60s timeline
 
     // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
     useEffect(() => {
@@ -90,13 +89,11 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
     const handleDrop = async (e: React.DragEvent) => {
         e.preventDefault();
-
         const sourceId = e.dataTransfer.getData("sourceId");
         if (!sourceId) return;
 
         // Find the source from the shared state
         const source = sources.find(s => s.id === sourceId);
-
         // Safety check: if there is no file (like in your initial mock data), 
         // we can't show real media.
         if (!source || !source.file) {
@@ -106,6 +103,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
         // Await the real duration of the file
         const realDuration = await getMediaDuration(source.file);
+        const hasExistingTracks = tracks.length > 0;
         // const isDisplayed = tracks.length === 0 ? true : false; // Display if it's the first track
         const newTrack = {
             id: source.id,
@@ -119,6 +117,11 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             isDisplayed: true,
             isMuted: false, // Default to not muted
             isMirrored: false, // Default to not mirrored
+            // If another video exists, place this on the right half as a convenient side-by-side default layout
+            x: hasExistingTracks ? 50 : 0,
+            y: 0,
+            width: hasExistingTracks ? 50 : 100,
+            height: 100,
         };
 
         setTracks(prev => [...prev, newTrack]);
@@ -126,12 +129,6 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
 
     const updateTrack = (id: string, updates: Partial<Track>) => {
         setTracks(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
-    };
-
-    const formatTime = (seconds: number) => {
-        const mins = Math.floor(seconds / 60);
-        const secs = Math.floor(seconds % 60);
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
 
     const toggleFullScreen = () => {
@@ -152,63 +149,21 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
         >
-            {/* 1. ACTUAL VISUAL CANVAS */}
+            {/* 1. ACTUAL VISUAL CANVAS LAYOUT VIEW */}
             <div className="flex-[2] flex items-center justify-center p-4 relative overflow-hidden">
-                <div ref={previewContainerRef} className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5">
-                    {/* Render Active Layers */}
-                    {tracks.map(track => {
-                        const isVisible = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
-                        // Only render if within the time range AND visibility is toggled on
-                        if (!isVisible || !track.isDisplayed) return null;
-
-                        // Handle Video Files
-                        if (track.type?.startsWith('video')) {
-                            return (
-                                <VideoLayer
-                                    key={track.id}
-                                    src={track.url}
-                                    isPlaying={isPlaying} // Pass the master play state
-                                    startTime={track.startTime}
-                                    masterTime={masterTime}
-                                    playbackRate={playbackRate} // Pass speed to video
-                                    volume={volume}    // Pass Volume
-                                    isMuted={!track.isMuted ? isMuted : true}  // Pass Mute State
-                                    isMirrored={track.isMirrored}
-                                />
-                            );
-                        }
-
-                        // Handle Image Files
-                        if (track.type?.startsWith('image')) {
-                            return (
-                                <img
-                                    key={track.id}
-                                    src={track.url}
-                                    alt={track.label}
-                                    className="absolute inset-0 w-full h-full object-contain z-10"
-                                />
-                            );
-                        }
-
-                        // Fallback for audio or unknown types (shows a visual indicator)
-                        return (
-                            <div
-                                key={track.id}
-                                className="absolute inset-0 flex items-center justify-center bg-blue-500/10 border-2 border-blue-500/20"
-                            >
-                                <span className="text-xs font-bold text-blue-400 uppercase tracking-widest bg-black/40 px-4 py-2 rounded-lg">
-                                    {track.label} (Audio Only)
-                                </span>
-                            </div>
-                        );
-                    })}
-
-                    {/* Empty State */}
-                    {tracks.filter(t => masterTime >= t.startTime && masterTime <= (t.startTime + t.duration)).length === 0 && (
-                        <div className="absolute inset-0 flex items-center justify-center text-white/10 font-bold italic select-none">
-                            Black Frame (No Active Media)
-                        </div>
-                    )}
+                <div
+                    ref={previewContainerRef}
+                    className="relative aspect-video w-full max-w-4xl bg-[#111] overflow-hidden shadow-2xl border border-white/5"
+                >
+                    <CanvasMediaEngine
+                        tracks={tracks}
+                        masterTime={masterTime}
+                        isPlaying={isPlaying}
+                        playbackRate={playbackRate}
+                        volume={volume}
+                        isMuted={isMuted}
+                        updateTrack={updateTrack}
+                    />
                 </div>
             </div>
 

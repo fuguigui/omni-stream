@@ -19,4 +19,9 @@ export interface Track {
     isMuted: boolean;
     isMirrored: boolean;
     isDisplayed: boolean;
+    // Spatial layout properties (represented in dynamic percentage 0 - 100)
+    x: number;
+    y: number;
+    width: number;
+    height: number;
 }
