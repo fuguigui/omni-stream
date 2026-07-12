@@ -192,7 +192,7 @@ export const Sidebar = ({
                     </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
                 </div> */}
-                {tracks.map(track => (
+                {filteredTracks.map(track => (
                     <div
                         key={track.id}
                         className="flex items-center gap-3 p-2 bg-white/5 rounded-lg border border-white/10 group"
@@ -259,7 +259,7 @@ export const Sidebar = ({
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         type="text"
-                        placeholder="Search sources..."
+                        placeholder="Search files..."
                         className="w-full bg-[#1A1A1A] border border-white/5 rounded-xl py-2 pl-9 pr-3 text-xs outline-none focus:border-white/20 transition-all"
                     />
                 </div>
