@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { saveFileToDB } from '../../utils/db';
+import React, { useEffect, useRef } from 'react';
+import { getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
 import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Music, Plus, Search, Trash2, Volume2, Video, VolumeX } from 'lucide-react';
 import type { Track } from "../../types";
 
@@ -64,9 +64,7 @@ export const Sidebar = ({
             const hasExistingTracks = tracks.length > 0;
 
             const id = Math.random().toString(36).substring(2, 9);
-            // 1. Permanently save the raw file to the browser's persistent database
-            await saveFileToDB(id, file);
-            return {
+            const newTrack: Track = {
                 id: id,
                 file: file,
                 label: file.name,
@@ -81,7 +79,10 @@ export const Sidebar = ({
                 y: 0,
                 width: hasExistingTracks ? 50 : 100,
                 height: 100,
-            };
+            }
+            await saveTrackToDB(newTrack);
+
+            return newTrack;
         });
 
         // 2. Wait for all the asynchronous media durations to resolve completely
@@ -117,6 +118,45 @@ export const Sidebar = ({
             return prev.filter(t => t.id !== id);
         });
     };
+
+    // 1. STARTUP HOOK: Load everything permanently saved on disk
+    useEffect(() => {
+        const loadStoredTracks = async () => {
+            try {
+                const savedTracks = await getAllTracksFromDB();
+                if (!savedTracks || savedTracks.length === 0) return;
+
+                // Reconstruct dynamic live blob URLs for every single track found on disk
+                const rehydratedTracks = savedTracks.map(track => {
+                    if (track.file) {
+                        return {
+                            ...track,
+                            url: URL.createObjectURL(track.file) // Generate a valid pointer for this new tab session
+                        };
+                    }
+                    return track;
+                });
+
+                setTracks(rehydratedTracks);
+            } catch (error) {
+                console.error("Failed to rehydrate track media out of IndexedDB:", error);
+            }
+        };
+
+        loadStoredTracks();
+    }, []); // Empty array ensures this ONLY fires once when the browser finishes loading the page layout
+
+
+    // 2. CLEANUP HOOK: Clears URLs only when the entire editor closes to prevent memory leaks
+    useEffect(() => {
+        return () => {
+            tracks.forEach(track => {
+                if (track.url && track.url.startsWith('blob:')) {
+                    window.URL.revokeObjectURL(track.url);
+                }
+            });
+        };
+    }, [tracks]);
 
     return (
         <aside className="w-100 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">

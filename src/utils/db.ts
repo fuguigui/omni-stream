@@ -1,4 +1,5 @@
 import { openDB } from 'idb'; // Run `npm install idb` to use this lightweight wrapper, or use native IndexedDB
+import type { Track } from '../types';
 
 const DB_NAME = 'OmniVideoDB';
 const STORE_NAME = 'mediaFiles';
@@ -13,15 +14,15 @@ export const initDB = async () => {
     });
 };
 
-// Save the raw File blob to disk associated with its track ID
-export const saveFileToDB = async (id: string, file: File) => {
+// Save BOTH the file and metadata object
+export const saveTrackToDB = async (track: Track) => {
     const db = await initDB();
-    await db.put(STORE_NAME, file, id);
+    // We separate the file object to safely serialize metadata if needed
+    await db.put(STORE_NAME, track, track.id);
 };
 
-// Retrieve the raw File blob from disk
-export const getFileFromDB = async (id: string): Promise<File | null> => {
+// Retrieve all tracks stored inside the database at startup
+export const getAllTracksFromDB = async (): Promise<Track[]> => {
     const db = await initDB();
-    const file = await db.get(STORE_NAME, id);
-    return file || null;
+    return await db.getAll(STORE_NAME);
 };
