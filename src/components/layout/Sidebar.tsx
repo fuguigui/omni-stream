@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
+import { saveFileToDB } from '../../utils/db';
 import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Music, Plus, Search, Trash2, Volume2, Video, VolumeX } from 'lucide-react';
-import { NavItem } from '../ui/NavItem';
 import type { Track } from "../../types";
 
 // Define the shape of our props
@@ -59,20 +59,23 @@ export const Sidebar = ({
             let type = 'video';
             if (file.type.startsWith('image/')) type = 'image';
             if (file.type.startsWith('audio/')) type = 'audio';
-    
+
             const realDuration = await getMediaDuration(file);
             const hasExistingTracks = tracks.length > 0;
-    
+
+            const id = Math.random().toString(36).substring(2, 9);
+            // 1. Permanently save the raw file to the browser's persistent database
+            await saveFileToDB(id, file);
             return {
-                id: Math.random().toString(36).substring(2, 9),
-                file: file, 
+                id: id,
+                file: file,
                 label: file.name,
                 type: type,
                 url: URL.createObjectURL(file),
                 startTime: 0,
                 duration: realDuration,
                 isDisplayed: true,
-                isMuted: false, 
+                isMuted: false,
                 isMirrored: false,
                 x: hasExistingTracks ? 50 : 0,
                 y: 0,
@@ -80,7 +83,7 @@ export const Sidebar = ({
                 height: 100,
             };
         });
-    
+
         // 2. Wait for all the asynchronous media durations to resolve completely
         const newEntries = await Promise.all(promises);
         setTracks(prev => [...prev, ...newEntries]);

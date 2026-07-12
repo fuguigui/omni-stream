@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { CanvasMediaEngine } from '../ui/CanvasMediaEngine';
+import { getFileFromDB } from '../../utils/db'; // Import the db helper
 import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
 import { TrackRow } from '../ui/TrackRow';
@@ -19,6 +20,46 @@ export const Canvas = ({ tracks, setTracks }: CanvasProps) => {
 
     const previewContainerRef = useRef<HTMLDivElement>(null);
     const maxDuration: number = Math.max(...tracks.map(t => t.startTime + t.duration), 0); // Ensure at least 60s timeline
+
+    useEffect(() => {
+        const restoreTrackUrls = async () => {
+            // If there are no tracks loaded yet, skip
+            if (tracks.length === 0) return;
+            
+            // Check if the current URLs are broken/empty or if this is a fresh reload
+            const updatedTracks = await Promise.all(
+                tracks.map(async (track) => {
+                    // If the track is missing its in-memory file reference (lost during refresh)
+                    if (!track.file || track.url.startsWith('blob:')) {
+                        const savedFile = await getFileFromDB(track.id);
+                        if (savedFile) {
+                            return {
+                                ...track,
+                                file: savedFile,
+                                url: URL.createObjectURL(savedFile) // Generate a brand new working URL for this tab session!
+                            };
+                        }
+                    }
+                    return track;
+                })
+            );
+    
+            // Only update state if something actually changed to avoid infinite loops
+            const hasChanges = updatedTracks.some((t, i) => t.url !== tracks[i].url);
+            if (hasChanges) {
+                setTracks(updatedTracks);
+            }
+        };
+    
+        restoreTrackUrls();
+    
+        // Cleanup generated URLs when component unmounts to prevent memory leaks
+        return () => {
+            tracks.forEach(track => {
+                if (track.url) window.URL.revokeObjectURL(track.url);
+            });
+        };
+    }, [tracks.length]); // Triggers when tracks load up initially after a refresh
 
     // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
     useEffect(() => {
