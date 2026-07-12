@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { Header } from './components/layout/Header';
-import { LeftSidebar } from './components/layout/LeftSidebar';
 import { Canvas } from './components/layout/Canvas';
-import { RightSidebar } from './components/layout/RightSidebar';
+import { Sidebar } from './components/layout/Sidebar';
 import type { MediaFile, Track } from "./types";
 
 const App: React.FC = () => {
@@ -14,17 +13,15 @@ const App: React.FC = () => {
     <div className="flex flex-col h-screen bg-[#121212] text-gray-300 font-sans overflow-hidden">
       <Header />
       <main className="flex flex-1 overflow-hidden">
-        <LeftSidebar
+      <Sidebar
           sources={sources}
           setSources={setSources}
           selectedSourceId={selectedSourceId}
           onSelectSource={setSelectedSourceId}
-        />
-        <Canvas tracks={tracks} setTracks={setTracks} sources={sources} />
-        <RightSidebar
           tracks={tracks}
           setTracks={setTracks}
         />
+      <Canvas tracks={tracks} setTracks={setTracks} sources={sources} />
       </main>
     </div>
   );
