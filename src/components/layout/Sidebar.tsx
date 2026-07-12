@@ -9,15 +9,8 @@ interface SidebarProps {
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
     selectedTrackId: string | null;
     onSelectTrack: (id: string) => void;
+    setMaxDuration: React.Dispatch<React.SetStateAction<number>>;
 }
-
-// Map each type directly to its respective icon component
-const iconMap = {
-    video: <Video size={18} />,
-    image: <ImageIcon size={18} />,
-    audio: <Music size={18} />
-};
-
 
 const getMediaDuration = (file: File): Promise<number> => {
     return new Promise((resolve) => {
@@ -42,7 +35,8 @@ const getMediaDuration = (file: File): Promise<number> => {
 export const Sidebar = ({
     tracks, setTracks,
     selectedTrackId,
-    onSelectTrack }: SidebarProps) => {
+    onSelectTrack,
+    setMaxDuration }: SidebarProps) => {
 
     const [searchQuery, setSearchQuery] = React.useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -88,6 +82,8 @@ export const Sidebar = ({
         // 2. Wait for all the asynchronous media durations to resolve completely
         const newEntries = await Promise.all(promises);
         setTracks(prev => [...prev, ...newEntries]);
+        // Ensure at least 60s timeline
+        setMaxDuration(Math.max(...tracks.map(t => t.startTime + t.duration), 0));
     };
 
     const filteredTracks = tracks.filter(t =>
@@ -95,9 +91,23 @@ export const Sidebar = ({
     );
 
     const toggleVisibility = (id: string) => {
-        setTracks(prev => prev.map((t: Track) =>
+        const nextTracks = tracks.map((t: Track) =>
             t.id === id ? { ...t, isDisplayed: !t.isDisplayed } : t
-        ));
+        );
+
+        setTracks(nextTracks);
+
+        // Calculate the new max duration using the fresh nextTracks data
+        const newMaxDuration = nextTracks.reduce((max, t) => {
+            if (t.isDisplayed) {
+                const trackEnd = t.startTime + t.duration;
+                return trackEnd > max ? trackEnd : max;
+            }
+            return max;
+        }, 0);
+
+        // Update the max duration state safely
+        setMaxDuration(newMaxDuration);
     };
 
     const toggleMute = (id: string) => {
@@ -138,6 +148,7 @@ export const Sidebar = ({
                 });
 
                 setTracks(rehydratedTracks);
+                setMaxDuration(Math.max(...rehydratedTracks.map((t: Track) => t.isDisplayed ? t.startTime + t.duration : 0), 0));
             } catch (error) {
                 console.error("Failed to rehydrate track media out of IndexedDB:", error);
             }
@@ -145,18 +156,6 @@ export const Sidebar = ({
 
         loadStoredTracks();
     }, []); // Empty array ensures this ONLY fires once when the browser finishes loading the page layout
-
-
-    // 2. CLEANUP HOOK: Clears URLs only when the entire editor closes to prevent memory leaks
-    useEffect(() => {
-        return () => {
-            tracks.forEach(track => {
-                if (track.url && track.url.startsWith('blob:')) {
-                    window.URL.revokeObjectURL(track.url);
-                }
-            });
-        };
-    }, [tracks]);
 
     return (
         <aside className="w-100 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">

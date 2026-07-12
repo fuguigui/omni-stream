@@ -5,6 +5,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import type { Track } from "./types";
 
 const App: React.FC = () => {
+  const [maxDuration, setMaxDuration] = useState<number>(0); // Default to 0 seconds.
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
 
@@ -17,8 +18,9 @@ const App: React.FC = () => {
           setTracks={setTracks}
           selectedTrackId={selectedTrackId}
           onSelectTrack={setSelectedTrackId}
+          setMaxDuration={setMaxDuration}
         />
-      <Canvas tracks={tracks} setTracks={setTracks}/>
+      <Canvas tracks={tracks} setTracks={setTracks} maxDuration={maxDuration}/>
       </main>
     </div>
   );

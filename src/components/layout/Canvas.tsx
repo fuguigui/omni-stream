@@ -8,9 +8,10 @@ import type { Track } from "../../types";
 interface CanvasProps {
     tracks: Track[];
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
+    maxDuration: number;
 }
 
-export const Canvas = ({ tracks, setTracks }: CanvasProps) => {
+export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const [playbackRate, setPlaybackRate] = React.useState(1.0);
@@ -18,7 +19,6 @@ export const Canvas = ({ tracks, setTracks }: CanvasProps) => {
     const [isMuted, setIsMuted] = React.useState(false);
 
     const previewContainerRef = useRef<HTMLDivElement>(null);
-    const maxDuration: number = Math.max(...tracks.map(t => t.startTime + t.duration), 0); // Ensure at least 60s timeline
 
     // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
     useEffect(() => {
@@ -45,8 +45,8 @@ export const Canvas = ({ tracks, setTracks }: CanvasProps) => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [maxDuration]); // maxDuration dependency ensures the right arrow safeguard always stays accurate
-
+    }, []);
+     
     // Optimized Clock using requestAnimationFrame and PlaybackRate
     useEffect(() => {
         let requestRef: number;
