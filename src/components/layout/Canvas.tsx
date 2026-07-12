@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { getFileFromDB } from '../../utils/db'; // Import the db helper
 import { CanvasMediaEngine } from '../ui/CanvasMediaEngine';
-import { VideoLayer } from '../ui/VideoLayer';
+import { saveFileToDB } from '../../utils/db'; // Import the db helper
 import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
 import { TrackRow } from '../ui/TrackRow';
@@ -87,6 +88,47 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         return () => cancelAnimationFrame(requestRef);
     }, [isPlaying, playbackRate]);
 
+
+    useEffect(() => {
+        const restoreTrackUrls = async () => {
+            // If there are no tracks loaded yet, skip
+            if (tracks.length === 0) return;
+
+            // Check if the current URLs are broken/empty or if this is a fresh reload
+            const updatedTracks = await Promise.all(
+                tracks.map(async (track) => {
+                    // If the track is missing its in-memory file reference (lost during refresh)
+                    if (!track.file || track.url.startsWith('blob:')) {
+                        const savedFile = await getFileFromDB(track.id);
+                        if (savedFile) {
+                            return {
+                                ...track,
+                                file: savedFile,
+                                url: URL.createObjectURL(savedFile) // Generate a brand new working URL for this tab session!
+                            };
+                        }
+                    }
+                    return track;
+                })
+            );
+
+            // Only update state if something actually changed to avoid infinite loops
+            const hasChanges = updatedTracks.some((t, i) => t.url !== tracks[i].url);
+            if (hasChanges) {
+                setTracks(updatedTracks);
+            }
+        };
+
+        restoreTrackUrls();
+
+        // Cleanup generated URLs when component unmounts to prevent memory leaks
+        return () => {
+            tracks.forEach(track => {
+                if (track.url) window.URL.revokeObjectURL(track.url);
+            });
+        };
+    }, [tracks.length]); // Triggers when tracks load up initially after a refresh
+
     const handleDrop = async (e: React.DragEvent) => {
         e.preventDefault();
         const sourceId = e.dataTransfer.getData("sourceId");
@@ -101,7 +143,9 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
             return;
         }
 
-        // Await the real duration of the file
+        // 1. Permanently save the raw file to the browser's persistent database
+        await saveFileToDB(source.id, source.file);
+
         const realDuration = await getMediaDuration(source.file);
         const hasExistingTracks = tracks.length > 0;
         // const isDisplayed = tracks.length === 0 ? true : false; // Display if it's the first track
