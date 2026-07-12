@@ -1,16 +1,14 @@
 import React, { useRef } from 'react';
 import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Music, Plus, Search, Trash2, Volume2, Video, VolumeX } from 'lucide-react';
 import { NavItem } from '../ui/NavItem';
-import type { MediaFile, Track } from "../../types";
+import type { Track } from "../../types";
 
 // Define the shape of our props
 interface SidebarProps {
-    sources: MediaFile[];
-    setSources: React.Dispatch<React.SetStateAction<MediaFile[]>>;
-    selectedSourceId: string | null;
-    onSelectSource: (id: string) => void;
     tracks: Track[];
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
+    selectedTrackId: string | null;
+    onSelectTrack: (id: string) => void;
 }
 
 // Map each type directly to its respective icon component
@@ -20,10 +18,31 @@ const iconMap = {
     audio: <Music size={18} />
 };
 
-export const Sidebar = ({ sources,
-    setSources,
-    selectedSourceId,
-    onSelectSource, tracks, setTracks }: SidebarProps) => {
+
+const getMediaDuration = (file: File): Promise<number> => {
+    return new Promise((resolve) => {
+        // Only attempt to get duration for video/audio
+        if (!file.type.startsWith('video') && !file.type.startsWith('audio')) {
+            resolve(10); // Default 10s for images
+            return;
+        }
+
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            window.URL.revokeObjectURL(video.src);
+            resolve(video.duration);
+        };
+        video.onerror = () => resolve(30); // Fallback if loading fails
+        video.src = URL.createObjectURL(file);
+    });
+};
+
+
+export const Sidebar = ({
+    tracks, setTracks,
+    selectedTrackId,
+    onSelectTrack }: SidebarProps) => {
 
     const [searchQuery, setSearchQuery] = React.useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -32,30 +51,43 @@ export const Sidebar = ({ sources,
         fileInputRef.current?.click();
     };
     // TODO: add a deduplicated operation.
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
         if (!files) return;
 
-        const newEntries = Array.from(files).map(file => {
-            // Determine the type for logic later
+        const promises = Array.from(files).map(async (file) => {
             let type = 'video';
             if (file.type.startsWith('image/')) type = 'image';
             if (file.type.startsWith('audio/')) type = 'audio';
-
+    
+            const realDuration = await getMediaDuration(file);
+            const hasExistingTracks = tracks.length > 0;
+    
             return {
-                id: Math.random().toString(36).substr(2, 9),
-                file: file, // CRITICAL: Store the actual browser File object
+                id: Math.random().toString(36).substring(2, 9),
+                file: file, 
                 label: file.name,
                 type: type,
-                icon: iconMap[type]
+                url: URL.createObjectURL(file),
+                startTime: 0,
+                duration: realDuration,
+                isDisplayed: true,
+                isMuted: false, 
+                isMirrored: false,
+                x: hasExistingTracks ? 50 : 0,
+                y: 0,
+                width: hasExistingTracks ? 50 : 100,
+                height: 100,
             };
         });
-
-        setSources(prev => [...prev, ...newEntries]);
+    
+        // 2. Wait for all the asynchronous media durations to resolve completely
+        const newEntries = await Promise.all(promises);
+        setTracks(prev => [...prev, ...newEntries]);
     };
 
-    const filteredSources = sources.filter(s =>
-        s.label.toLowerCase().includes(searchQuery.toLowerCase())
+    const filteredTracks = tracks.filter(t =>
+        t.label.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     const toggleVisibility = (id: string) => {
@@ -84,8 +116,7 @@ export const Sidebar = ({ sources,
     };
 
     return (
-        <aside className="w-136 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">
-            {/* // <aside className="w-72 border-l border-white/5 bg-[#121212] p-5 flex flex-col shrink-0"> */}
+        <aside className="w-100 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">
             <div className="p-4 border-b border-white/5">
                 <div className="flex items-center bg-[#1A1A1A] rounded-xl p-1.5 border border-white/10 shadow-lg">
                     <button
@@ -119,36 +150,6 @@ export const Sidebar = ({ sources,
                     </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
                 </div> */}
-
-                <nav className="space-y-1">
-                    {filteredSources.map((source) => (
-                        <div
-                            key={source.id}
-                            draggable
-                            onDragStart={(e) => {
-                                // 2. Attach data to the drag event
-                                e.dataTransfer.setData("sourceId", source.id);
-                                e.dataTransfer.setData("label", source.label);
-                                e.dataTransfer.effectAllowed = "copy";
-                            }}
-                            onClick={() => onSelectSource(source.id)}
-                            className="cursor-grab active:cursor-grabbing"
-                        >
-                            <NavItem
-                                icon={source.icon}
-                                label={source.label}
-                                active={selectedSourceId === source.id}
-                            />
-                        </div>
-                    ))}
-                </nav>
-            </div>
-            <div className="flex items-center justify-between mb-5">
-                <span className="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Layers</span>
-                <button className="p-1 hover:bg-white/5 rounded-md"><Plus size={14} /></button>
-            </div>
-
-            <div className="space-y-2">
                 {tracks.map(track => (
                     <div
                         key={track.id}

@@ -1,37 +1,16 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { CanvasMediaEngine } from '../ui/CanvasMediaEngine';
-import { VideoLayer } from '../ui/VideoLayer';
 import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
 import { TrackRow } from '../ui/TrackRow';
-import type { MediaFile, Track } from "../../types";
+import type { Track } from "../../types";
 
 interface CanvasProps {
     tracks: Track[];
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
-    sources: MediaFile[]; // We need access to the sources to find the file
 }
 
-const getMediaDuration = (file: File): Promise<number> => {
-    return new Promise((resolve) => {
-        // Only attempt to get duration for video/audio
-        if (!file.type.startsWith('video') && !file.type.startsWith('audio')) {
-            resolve(10); // Default 10s for images
-            return;
-        }
-
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.onloadedmetadata = () => {
-            window.URL.revokeObjectURL(video.src);
-            resolve(video.duration);
-        };
-        video.onerror = () => resolve(30); // Fallback if loading fails
-        video.src = URL.createObjectURL(file);
-    });
-};
-
-export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
+export const Canvas = ({ tracks, setTracks }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const [playbackRate, setPlaybackRate] = React.useState(1.0);
@@ -87,46 +66,6 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
         return () => cancelAnimationFrame(requestRef);
     }, [isPlaying, playbackRate]);
 
-    const handleDrop = async (e: React.DragEvent) => {
-        e.preventDefault();
-        const sourceId = e.dataTransfer.getData("sourceId");
-        if (!sourceId) return;
-
-        // Find the source from the shared state
-        const source = sources.find(s => s.id === sourceId);
-        // Safety check: if there is no file (like in your initial mock data), 
-        // we can't show real media.
-        if (!source || !source.file) {
-            console.error("No file object found for this source");
-            return;
-        }
-
-        // Await the real duration of the file
-        const realDuration = await getMediaDuration(source.file);
-        const hasExistingTracks = tracks.length > 0;
-        // const isDisplayed = tracks.length === 0 ? true : false; // Display if it's the first track
-        const newTrack = {
-            id: source.id,
-            label: source.label,
-            type: source.type,
-            file: source.file,
-            // This creates a temporary internal URL (blob:http://...)
-            url: URL.createObjectURL(source.file),
-            startTime: 0,
-            duration: realDuration,
-            isDisplayed: true,
-            isMuted: false, // Default to not muted
-            isMirrored: false, // Default to not mirrored
-            // If another video exists, place this on the right half as a convenient side-by-side default layout
-            x: hasExistingTracks ? 50 : 0,
-            y: 0,
-            width: hasExistingTracks ? 50 : 100,
-            height: 100,
-        };
-
-        setTracks(prev => [...prev, newTrack]);
-    };
-
     const updateTrack = (id: string, updates: Partial<Track>) => {
         setTracks(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
     };
@@ -144,11 +83,7 @@ export const Canvas = ({ tracks, setTracks, sources }: CanvasProps) => {
     };
 
     return (
-        <section
-            className="flex-1 flex flex-col bg-black relative min-w-0"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={handleDrop}
-        >
+        <section className="flex-1 flex flex-col bg-black relative min-w-0">
             {/* 1. ACTUAL VISUAL CANVAS LAYOUT VIEW */}
             <div className="flex-[2] flex items-center justify-center p-4 relative overflow-hidden">
                 <div
