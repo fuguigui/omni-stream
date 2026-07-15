@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
+import { deleteTrackFromDB, getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
 import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Music, Plus, Search, Trash2, Volume2, Video, VolumeX } from 'lucide-react';
 import type { Track } from "../../types";
 
@@ -116,7 +116,10 @@ export const Sidebar = ({
         ));
     };
 
-    const deleteTrack = (id: string) => {
+    const deleteTrack = async (id: string) => {
+        // 1. Delete from IndexedDB first
+        await deleteTrackFromDB(id);
+
         setTracks(prev => {
             const trackToDelete = prev.find(t => t.id === id);
 

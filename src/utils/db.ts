@@ -21,6 +21,12 @@ export const saveTrackToDB = async (track: Track) => {
     await db.put(STORE_NAME, track, track.id);
 };
 
+// Delete the record matching the ID from the store
+export const deleteTrackFromDB = async (id: string) => {
+    const db = await initDB();
+    await db.delete(STORE_NAME, id); // idb wrapper handles transactions automatically!
+};
+
 // Retrieve all tracks stored inside the database at startup
 export const getAllTracksFromDB = async (): Promise<Track[]> => {
     const db = await initDB();
