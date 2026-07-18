@@ -81,9 +81,9 @@ export const Sidebar = ({
 
         // 2. Wait for all the asynchronous media durations to resolve completely
         const newEntries = await Promise.all(promises);
-        setTracks(prev => [...prev, ...newEntries]);
-        // Ensure at least 60s timeline
-        setMaxDuration(Math.max(...tracks.map(t => t.startTime + t.duration), 0));
+        const nextTracks = [...tracks, ...newEntries];
+        setTracks(nextTracks);
+        setMaxDuration(Math.max(...nextTracks.map(t => t.startTime + t.duration), 0));
     };
 
     const filteredTracks = tracks.filter(t =>

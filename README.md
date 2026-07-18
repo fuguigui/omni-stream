@@ -1,73 +1,98 @@
 # OmniStream
 
-OmniStream is a React-based video player application built with TypeScript and Vite. It provides features such as drag-and-drop video uploads, synchronized multi-video playback, playback speed controls, and AI plugin integration.
+OmniStream is a browser-based multi-track video editor. Drop in videos, images, or audio, arrange them freely on a canvas, scrub a shared timeline, and everything persists locally via IndexedDB — no backend, no upload.
 
 ## Features
 
-- **Drag & Drop Video Upload**: Easily upload video files using the drag-and-drop interface.
-- **Video Playback**: Play videos with customizable playback options.
-- **Playback Controls**: Adjust playback speed dynamically.
-- **Multi-View Synchronization**: Synchronize playback between multiple videos.
-- **AI Plugin Integration**: Display AI-generated insights during video playback.
+- **Multi-Track Media Import** — Add multiple video, image, and audio files at once via a file picker; each becomes an independent track.
+- **Freeform Canvas Layout** — Drag and resize each track directly on the preview canvas (`TransformableWrapper`) to build custom multi-view compositions.
+- **Synchronized Timeline** — A shared master clock drives playback across all tracks, with a clickable/scrubbable timeline axis and per-track rows.
+- **Playback Controls** — Play/pause, seek, volume/mute, adjustable playback speed, and fullscreen preview. Keyboard shortcuts: `Space` to play/pause, `←`/`→` to jump 3s.
+- **Per-Track Controls** — Toggle visibility, mute, or horizontal mirror flip independently for each track; search/filter the track list by name.
+- **Local Persistence** — Tracks and their source files are saved to IndexedDB (via `idb`) so your project survives a page reload.
 
 ## Project Structure
 
 ```
-├── public/ # Static assets ├── src/ # Source code │ ├── components/ # React components │ │ ├── AIPluginBridge.tsx │ │ ├── DragDropZone.tsx │ │ ├── MultiView.tsx │ │ ├── PlaybackControls.tsx │ │ └── VideoPlayer.tsx │ ├── App.tsx # Main application component │ ├── App.css # Application styles │ ├── index.css # Global styles │ └── main.tsx # Application entry point ├── index.html # HTML template ├── package.json # Project metadata and dependencies ├── tsconfig.json # TypeScript configuration ├── vite.config.ts # Vite configuration └── README.md # Project documentation
+├── public/                       # Static assets (favicon, icons)
+├── src/
+│   ├── components/
+│   │   ├── layout/
+│   │   │   ├── Header.tsx        # Top app bar
+│   │   │   ├── Sidebar.tsx       # Media library: import, search, per-track controls
+│   │   │   └── Canvas.tsx        # Preview canvas + timeline + playback controls
+│   │   ├── ui/
+│   │   │   ├── CanvasMediaEngine.tsx   # Renders all visible tracks in sync
+│   │   │   ├── VideoLayer.tsx          # Single video/image/audio layer
+│   │   │   ├── TransformableWrapper.tsx # Drag-to-move / resize handles
+│   │   │   ├── TimelineAxis.tsx        # Scrubbable master timeline
+│   │   │   ├── TrackRow.tsx            # Per-track timeline row
+│   │   │   ├── PlaybackControls.tsx    # Play/pause, volume, speed, fullscreen
+│   │   │   ├── LayerItem.tsx
+│   │   │   └── NavItem.tsx
+│   │   ├── DragDropZone.tsx
+│   │   ├── PlaybackControls.tsx
+│   │   ├── VideoList.tsx
+│   │   └── VideoPlayer.tsx
+│   ├── utils/
+│   │   └── db.ts                 # IndexedDB read/write helpers (idb)
+│   ├── types.ts                  # Shared `Track` type
+│   ├── App.tsx                   # App shell: Header + Sidebar + Canvas
+│   ├── App.css / index.css       # Styles (Tailwind)
+│   └── main.tsx                  # Entry point
+├── index.html
+├── package.json
+├── tailwind.config.js
+├── vite.config.ts
+└── tsconfig*.json
 ```
-
 
 ## Getting Started
 
 ### Prerequisites
 
-Ensure you have the following installed:
-
-- Node.js (v16 or higher)
-- npm (v8 or higher)
+- Node.js (v18 or higher recommended)
+- npm
 
 ### Installation
 
-1. Clone the repository:
-   ```sh
-   git clone https://github.com/your-username/omni-stream.git
-   cd omni-stream
-   ```
+```sh
+git clone https://github.com/fuguigui/omni-stream.git
+cd omni-stream
+npm install
+```
 
-2. Install dependencies:
-
-    ```sh
-    npm install
-    ```
-
-## Development
-Start the development server:
+### Development
 
 ```sh
 npm run dev
 ```
 
-The application will be available at `http://localhost:5173`.
+The app will be available at `http://localhost:5173`.
 
 ### Build
-
-To build the project for production:
 
 ```sh
 npm run build
 ```
 
-### Preview
-To preview the production build:
+### Preview the production build
 
 ```sh
 npm run preview
 ```
 
-### Linting
-Run ESLint to check for code quality issues:
+### Lint
 
 ```sh
 npm run lint
 ```
 
+## Tech Stack
+
+- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- [Vite](https://vitejs.dev/) for dev server and bundling
+- [Tailwind CSS](https://tailwindcss.com/) for styling
+- [idb](https://github.com/jakearchibald/idb) for IndexedDB persistence
+- [lucide-react](https://lucide.dev/) for icons
+- [video.js](https://videojs.com/) for video playback

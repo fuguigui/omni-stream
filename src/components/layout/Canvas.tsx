@@ -20,6 +20,13 @@ export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
 
     const previewContainerRef = useRef<HTMLDivElement>(null);
 
+    // Kept in sync with the latest maxDuration so the keydown handler below
+    // (registered once) never reads a stale value from its closure.
+    const maxDurationRef = useRef(maxDuration);
+    useEffect(() => {
+        maxDurationRef.current = maxDuration;
+    }, [maxDuration]);
+
     // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -39,7 +46,7 @@ export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
             else if (e.code === 'ArrowRight') {
                 e.preventDefault();
                 // Go forward 3 seconds (safeguarded so it doesn't pass the video end)
-                setMasterTime(prev => Math.min(maxDuration, prev + 3));
+                setMasterTime(prev => Math.min(maxDurationRef.current, prev + 3));
             }
         };
 
