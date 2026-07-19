@@ -1,7 +1,10 @@
 import React, { useState } from "react";
-import { Header } from './components/layout/Header';
+// Header is disabled for now — its workspace menu and toolbar icons aren't
+// wired to anything yet. Left in place (not deleted) to pick back up later.
+// import { Header } from './components/layout/Header';
 import { Canvas } from './components/layout/Canvas';
 import { Sidebar } from './components/layout/Sidebar';
+import { ReportIssueButton } from './components/layout/ReportIssueButton';
 import type { Track } from "./types";
 
 const App: React.FC = () => {
@@ -11,7 +14,8 @@ const App: React.FC = () => {
 
   return (
     <div className="flex flex-col h-screen bg-[#121212] text-gray-300 font-sans overflow-hidden">
-      <Header />
+      {/* <Header /> */}
+      {/* <ReportIssueButton /> */}
       <main className="flex flex-1 overflow-hidden">
       <Sidebar
           tracks={tracks}
