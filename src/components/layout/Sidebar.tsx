@@ -120,16 +120,26 @@ export const Sidebar = ({
         // 1. Delete from IndexedDB first
         await deleteTrackFromDB(id);
 
-        setTracks(prev => {
-            const trackToDelete = prev.find(t => t.id === id);
+        const trackToDelete = tracks.find(t => t.id === id);
 
-            // Clean up the memory used by the Blob URL
-            if (trackToDelete?.url) {
-                URL.revokeObjectURL(trackToDelete.url);
+        // Clean up the memory used by the Blob URL
+        if (trackToDelete?.url) {
+            URL.revokeObjectURL(trackToDelete.url);
+        }
+
+        const nextTracks = tracks.filter(t => t.id !== id);
+        setTracks(nextTracks);
+
+        // Recalculate the max duration now that this track is gone
+        const newMaxDuration = nextTracks.reduce((max, t) => {
+            if (t.isDisplayed) {
+                const trackEnd = t.startTime + t.duration;
+                return trackEnd > max ? trackEnd : max;
             }
+            return max;
+        }, 0);
 
-            return prev.filter(t => t.id !== id);
-        });
+        setMaxDuration(newMaxDuration);
     };
 
     // 1. STARTUP HOOK: Load everything permanently saved on disk
