@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { deleteTrackFromDB, getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
-import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Music, Plus, Search, Trash2, Volume2, Video, VolumeX } from 'lucide-react';
+import { parseYouTubeVideoId, youtubeThumbnailUrl } from '../../utils/youtube';
+import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Link2, Music, Plus, Search, Trash2, Upload, Volume2, Video, VolumeX } from 'lucide-react';
 import type { Track } from "../../types";
 
 // Define the shape of our props
@@ -39,16 +40,51 @@ export const Sidebar = ({
     setMaxDuration }: SidebarProps) => {
 
     const [searchQuery, setSearchQuery] = React.useState('');
+    const [youtubeUrlInput, setYoutubeUrlInput] = React.useState('');
+    const [youtubeError, setYoutubeError] = React.useState<string | null>(null);
+    const [isDragOver, setIsDragOver] = React.useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleAddClick = () => {
         fileInputRef.current?.click();
     };
-    // TODO: add a deduplicated operation.
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files;
-        if (!files) return;
 
+    const handleAddYoutubeUrl = async () => {
+        const videoId = parseYouTubeVideoId(youtubeUrlInput.trim());
+        if (!videoId) {
+            setYoutubeError("Couldn't find a video ID in that URL.");
+            return;
+        }
+
+        const hasExistingTracks = tracks.length > 0;
+        const newTrack: Track = {
+            id: Math.random().toString(36).substring(2, 9),
+            label: `YouTube: ${videoId}`,
+            type: 'youtube',
+            youtubeId: videoId,
+            url: `https://www.youtube.com/watch?v=${videoId}`,
+            startTime: 0,
+            duration: 10, // Placeholder — corrected once the player reports its real duration
+            isDisplayed: true,
+            isMuted: false,
+            isMirrored: false,
+            x: hasExistingTracks ? 50 : 0,
+            y: 0,
+            width: hasExistingTracks ? 50 : 100,
+            height: 100,
+        };
+
+        await saveTrackToDB(newTrack);
+
+        const nextTracks = [...tracks, newTrack];
+        setTracks(nextTracks);
+        setMaxDuration(Math.max(...nextTracks.map(t => t.startTime + t.duration), 0));
+
+        setYoutubeError(null);
+        setYoutubeUrlInput('');
+    };
+    // TODO: add a deduplicated operation.
+    const addFiles = async (files: FileList | File[]) => {
         const promises = Array.from(files).map(async (file) => {
             let type = 'video';
             if (file.type.startsWith('image/')) type = 'image';
@@ -79,11 +115,26 @@ export const Sidebar = ({
             return newTrack;
         });
 
-        // 2. Wait for all the asynchronous media durations to resolve completely
+        // Wait for all the asynchronous media durations to resolve completely
         const newEntries = await Promise.all(promises);
         const nextTracks = [...tracks, ...newEntries];
         setTracks(nextTracks);
         setMaxDuration(Math.max(...nextTracks.map(t => t.startTime + t.duration), 0));
+    };
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+        await addFiles(files);
+        e.target.value = ''; // Allow re-selecting the same file(s) later
+    };
+
+    const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        const files = e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        await addFiles(files);
     };
 
     const filteredTracks = tracks.filter(t =>
@@ -172,29 +223,76 @@ export const Sidebar = ({
 
     return (
         <aside className="w-100 border-r border-white/5 bg-[#121212] flex flex-col shrink-0">
-            <div className="p-4 border-b border-white/5">
-                <div className="flex items-center bg-[#1A1A1A] rounded-xl p-1.5 border border-white/10 shadow-lg">
-                    <button
+            <div className="p-4 border-b border-white/5 space-y-3">
+                {/* Upload video */}
+                <div className="bg-[#1A1A1A] rounded-xl p-3 border border-white/10">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="p-1.5 bg-white/5 rounded-lg text-blue-400">
+                            <Upload size={14} />
+                        </div>
+                        <h3 className="text-xs font-bold text-white">Upload video</h3>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mb-2">
+                        Video, image, or audio files from your computer.
+                    </p>
+
+                    <div
                         onClick={handleAddClick}
-                        className="flex flex-1 items-center justify-center gap-2 px-3 py-2 text-xs font-bold hover:bg-white/10 rounded-lg transition-colors text-white"
+                        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+                        onDragLeave={() => setIsDragOver(false)}
+                        onDrop={handleDrop}
+                        className={`flex flex-col items-center justify-center gap-1 py-4 rounded-lg border-2 border-dashed cursor-pointer transition-colors ${
+                            isDragOver ? 'border-blue-400 bg-blue-400/5' : 'border-white/10 hover:border-white/20'
+                        }`}
                     >
-                        <Plus size={16} /> Add Media
-                    </button>
-                    <div className="w-px h-5 bg-white/10 mx-1" />
-                    {/* TODO: add AI extensions */}
-                    {/* <button className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors">
-                        <Sparkles size={16} />
-                    </button> */}
+                        <Plus size={16} className="text-gray-400" />
+                        <span className="text-[11px] font-semibold text-gray-300">Drop files or click to upload</span>
+                    </div>
+
+                    <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleFileChange}
+                        multiple
+                        accept="video/*,image/*,audio/*"
+                        className="hidden"
+                    />
                 </div>
 
-                <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    multiple
-                    accept="video/*,image/*,audio/*"
-                    className="hidden"
-                />
+                {/* Add from YouTube */}
+                <div className="bg-[#1A1A1A] rounded-xl p-3 border border-white/10">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="p-1.5 bg-white/5 rounded-lg text-red-400">
+                            <Link2 size={14} />
+                        </div>
+                        <h3 className="text-xs font-bold text-white">Add from YouTube</h3>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mb-2">
+                        Preview and playback only — YouTube tracks can't be cropped or exported.
+                    </p>
+
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="text"
+                            value={youtubeUrlInput}
+                            onChange={(e) => setYoutubeUrlInput(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleAddYoutubeUrl(); }}
+                            placeholder="https://youtube.com/watch?v=..."
+                            className="flex-1 min-w-0 bg-[#121212] border border-white/10 rounded-lg px-3 py-2 text-xs outline-none focus:border-white/20 transition-all"
+                        />
+                        <button
+                            onClick={handleAddYoutubeUrl}
+                            className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white text-black hover:bg-white/90 rounded-lg transition-colors shrink-0"
+                        >
+                            <Plus size={14} /> Add
+                        </button>
+                    </div>
+                    {youtubeError ? (
+                        <p className="text-[10px] text-red-400 mt-1.5">{youtubeError}</p>
+                    ) : (
+                        <p className="text-[10px] text-gray-600 mt-1.5">Works with youtube.com/watch, youtu.be, and /shorts links.</p>
+                    )}
+                </div>
             </div>
 
             <div className="p-4 flex-1 overflow-y-auto">
@@ -212,7 +310,9 @@ export const Sidebar = ({
                     >
                         {/* Thumbnail Preview */}
                         <div className="w-10 h-6 bg-black rounded flex-shrink-0 overflow-hidden">
-                            {track.type?.startsWith('image') ? (
+                            {track.type === 'youtube' && track.youtubeId ? (
+                                <img src={youtubeThumbnailUrl(track.youtubeId)} className="w-full h-full object-cover" />
+                            ) : track.type?.startsWith('image') ? (
                                 <img src={track.url} className="w-full h-full object-cover" />
                             ) : track.type?.startsWith('video') ? (
                                 /* If track.cover exists, use it. Otherwise, fall back to the video source directly to let the browser render the first frame. */

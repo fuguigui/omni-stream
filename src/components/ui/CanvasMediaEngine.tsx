@@ -1,5 +1,6 @@
 import React from 'react';
 import { VideoLayer } from '../ui/VideoLayer';
+import { YouTubeLayer } from '../ui/YouTubeLayer';
 import { TransformableWrapper } from './TransformableWrapper';
 import type { Track } from '../../types';
 
@@ -61,6 +62,21 @@ export const CanvasMediaEngine = ({
                             src={track.url}
                             alt={track.label}
                             className="w-full h-full object-cover"
+                        />
+                    );
+                } else if (track.type === 'youtube' && track.youtubeId) {
+                    mediaElement = (
+                        <YouTubeLayer
+                            videoId={track.youtubeId}
+                            trackId={track.id}
+                            isPlaying={isPlaying}
+                            startTime={track.startTime}
+                            masterTime={masterTime}
+                            playbackRate={playbackRate}
+                            volume={volume}
+                            isMuted={!track.isMuted ? isMuted : true}
+                            isMirrored={track.isMirrored}
+                            updateTrack={updateTrack}
                         />
                     );
                 } else {
