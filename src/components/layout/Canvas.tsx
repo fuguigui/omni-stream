@@ -9,9 +9,10 @@ interface CanvasProps {
     tracks: Track[];
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
     maxDuration: number;
+    setMaxDuration: React.Dispatch<React.SetStateAction<number>>;
 }
 
-export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
+export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const [playbackRate, setPlaybackRate] = React.useState(1.0);
@@ -62,8 +63,21 @@ export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
         const animate = (now: number) => {
             if (isPlaying) {
                 const deltaTime = (now - lastTime) / 1000;
+                let reachedEnd = false;
                 // Scale the time progression by the playback rate
-                setMasterTime((prev) => prev + (deltaTime * playbackRate));
+                setMasterTime((prev) => {
+                    const next = prev + (deltaTime * playbackRate);
+                    const max = maxDurationRef.current;
+                    // Clamp so the clock never runs past the end of the timeline
+                    if (max > 0 && next >= max) {
+                        reachedEnd = true;
+                        return max;
+                    }
+                    return next;
+                });
+                if (reachedEnd) {
+                    setIsPlaying(false);
+                }
             }
             lastTime = now;
             requestRef = requestAnimationFrame(animate);
@@ -74,8 +88,24 @@ export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
     }, [isPlaying, playbackRate]);
 
     const updateTrack = (id: string, updates: Partial<Track>) => {
-        setTracks(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
+        const nextTracks = tracks.map(t => t.id === id ? { ...t, ...updates } : t);
+        setTracks(nextTracks);
+
+        // Recalculate the max duration in case this update moved/trimmed a track
+        // past (or below) the timeline's current end.
+        const newMaxDuration = nextTracks.reduce((max, t) => {
+            if (t.isDisplayed) {
+                const trackEnd = t.startTime + t.duration;
+                return trackEnd > max ? trackEnd : max;
+            }
+            return max;
+        }, 0);
+        setMaxDuration(newMaxDuration);
     };
+
+    // Generous upper bound (every track played back-to-back) for how far a clip
+    // can be dragged, independent of the timeline's current displayed length.
+    const totalTracksDuration = tracks.reduce((sum, t) => sum + t.duration, 0);
 
     const toggleFullScreen = () => {
         if (!previewContainerRef.current) return;
@@ -138,6 +168,7 @@ export const Canvas = ({ tracks, setTracks, maxDuration }: CanvasProps) => {
                             track={track}
                             masterTime={masterTime}
                             maxDuration={maxDuration}
+                            totalTracksDuration={totalTracksDuration}
                             updateTrack={updateTrack}
                         />
                     ))}

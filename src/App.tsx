@@ -20,7 +20,7 @@ const App: React.FC = () => {
           onSelectTrack={setSelectedTrackId}
           setMaxDuration={setMaxDuration}
         />
-      <Canvas tracks={tracks} setTracks={setTracks} maxDuration={maxDuration}/>
+      <Canvas tracks={tracks} setTracks={setTracks} maxDuration={maxDuration} setMaxDuration={setMaxDuration}/>
       </main>
     </div>
   );

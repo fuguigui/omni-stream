@@ -4,10 +4,11 @@ interface TrackRowProps {
     track: Track;
     masterTime: number;
     maxDuration: number;
+    totalTracksDuration: number;
     updateTrack: (id: string, updates: Partial<Track>) => void;
 }
 
-export const TrackRow = ({ track, masterTime, maxDuration, updateTrack }: TrackRowProps) => {
+export const TrackRow = ({ track, masterTime, maxDuration, totalTracksDuration, updateTrack }: TrackRowProps) => {
     const isActive = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
     const progress = isActive
         ? ((masterTime - track.startTime) / track.duration) * 100
@@ -66,7 +67,7 @@ export const TrackRow = ({ track, masterTime, maxDuration, updateTrack }: TrackR
 
                 {/* Track Move Track */}
                 <input
-                    type="range" min="0" max={Math.max(0, maxDuration - track.duration)} value={track.startTime}
+                    type="range" min="0" max={Math.max(0, totalTracksDuration - track.duration)} value={track.startTime}
                     className="absolute inset-0 opacity-0 cursor-move z-0"
                     onChange={(e) => updateTrack(track.id, { startTime: parseInt(e.target.value) })}
                 />
