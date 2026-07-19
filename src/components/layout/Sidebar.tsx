@@ -233,7 +233,7 @@ export const Sidebar = ({
                         <h3 className="text-xs font-bold text-white">Upload video</h3>
                     </div>
                     <p className="text-[10px] text-gray-500 mb-2">
-                        Video, image, or audio files from your computer.
+                        Video files from your computer.
                     </p>
 
                     <div

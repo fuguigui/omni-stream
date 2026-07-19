@@ -12,7 +12,7 @@ interface YouTubeLayerProps {
     volume: number;
     isMuted: boolean;
     isMirrored: boolean;
-    updateTrack: (id: string, updates: Partial<Track>) => void;
+    updateTrack: (id: string, updates: Partial<Track>, persist?: boolean) => void;
 }
 
 export const YouTubeLayer = ({
@@ -34,18 +34,29 @@ export const YouTubeLayer = ({
             if (cancelled || !containerRef.current) return;
             playerRef.current = new YT.Player(containerRef.current, {
                 videoId,
-                playerVars: { controls: 0, disablekb: 1, modestbranding: 1, playsinline: 1 },
+                // autoplay explicitly disabled — this track should only ever
+                // play in response to our own isPlaying state, never on its own.
+                playerVars: { autoplay: 0, controls: 0, disablekb: 1, modestbranding: 1, playsinline: 1 },
                 events: {
                     onReady: (e) => {
                         if (cancelled) return;
                         const iframe = e.target.getIframe();
                         iframe.style.width = '100%';
                         iframe.style.height = '100%';
+
+                        // A freshly-created player for a previously-watched video can
+                        // come up already in the "ended" state, which shows a persistent
+                        // suggested-videos overlay that seekTo() alone doesn't dismiss.
+                        // Briefly playing then pausing kicks it out of that state.
+                        e.target.playVideo();
+                        e.target.pauseVideo();
                         setIsReady(true);
 
                         const realDuration = e.target.getDuration();
                         if (realDuration > 0) {
-                            updateTrack(trackId, { duration: realDuration });
+                            // persist:true — without this, the real duration only lives
+                            // in memory and every reload reverts to the placeholder.
+                            updateTrack(trackId, { duration: realDuration }, true);
                         }
                     },
                     onError: () => setHasError(true),
