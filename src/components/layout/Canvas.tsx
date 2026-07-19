@@ -21,6 +21,16 @@ export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: Canva
     const [isMuted, setIsMuted] = React.useState(false);
 
     const previewContainerRef = useRef<HTMLDivElement>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    // The preview box is capped at max-w-4xl outside fullscreen (so it doesn't
+    // sprawl on wide monitors) but must NOT be capped in fullscreen, or it just
+    // sits as a small box in the middle of a black screen instead of filling it.
+    useEffect(() => {
+        const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    }, []);
 
     // Kept in sync with the latest maxDuration so the keydown handler below
     // (registered once) never reads a stale value from its closure.
@@ -152,7 +162,7 @@ export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: Canva
                     ref={previewContainerRef}
                     className="relative w-full h-full flex items-center justify-center bg-black"
                 >
-                    <div className="relative aspect-video w-full max-w-4xl max-h-full overflow-hidden shadow-2xl border border-white/5 bg-[#111]">
+                    <div className={`relative aspect-video w-full max-h-full overflow-hidden shadow-2xl border border-white/5 bg-[#111] ${isFullscreen ? '' : 'max-w-4xl'}`}>
                         <CanvasMediaEngine
                             tracks={tracks}
                             masterTime={masterTime}
