@@ -4,10 +4,16 @@ import type { Track } from '../../types';
 interface TransformableWrapperProps {
     track: Track;
     updateTrack: (id: string, updates: Partial<Track>) => void;
+    isSelected: boolean;
+    onSelect: (options: { multi: boolean }) => void;
     children: React.ReactNode;
 }
 
-export const TransformableWrapper = ({ track, updateTrack, children }: TransformableWrapperProps) => {
+// Below this many pixels of total mouse movement, a mousedown+mouseup on the
+// drag handle counts as a click (select the track) rather than an actual drag.
+const CLICK_VS_DRAG_THRESHOLD = 4;
+
+export const TransformableWrapper = ({ track, updateTrack, isSelected, onSelect, children }: TransformableWrapperProps) => {
     const wrapperRef = useRef<HTMLDivElement>(null);
     const [isTransforming, setIsTransforming] = useState(false);
 
@@ -21,6 +27,7 @@ export const TransformableWrapper = ({ track, updateTrack, children }: Transform
 
         const startX = e.clientX;
         const startY = e.clientY;
+        let moved = false;
 
         if (!wrapperRef.current || !wrapperRef.current.parentElement) return;
         const canvasRect = wrapperRef.current.parentElement.getBoundingClientRect();
@@ -33,6 +40,9 @@ export const TransformableWrapper = ({ track, updateTrack, children }: Transform
         const handleMouseMove = (moveEvent: MouseEvent) => {
             const deltaX = moveEvent.clientX - startX;
             const deltaY = moveEvent.clientY - startY;
+            if (Math.abs(deltaX) > CLICK_VS_DRAG_THRESHOLD || Math.abs(deltaY) > CLICK_VS_DRAG_THRESHOLD) {
+                moved = true;
+            }
 
             let newLeft = startLeft;
             let newTop = startTop;
@@ -56,10 +66,16 @@ export const TransformableWrapper = ({ track, updateTrack, children }: Transform
             });
         };
 
-        const handleMouseUp = () => {
+        const handleMouseUp = (upEvent: MouseEvent) => {
             setIsTransforming(false);
             document.removeEventListener('mousemove', handleMouseMove);
             document.removeEventListener('mouseup', handleMouseUp);
+
+            // A drag handle mousedown+mouseup with negligible movement is a
+            // click — select the track instead of treating it as a (no-op) drag.
+            if (!moved && action === 'drag') {
+                onSelect({ multi: upEvent.metaKey || upEvent.ctrlKey });
+            }
         };
 
         document.addEventListener('mousemove', handleMouseMove);
@@ -69,7 +85,11 @@ export const TransformableWrapper = ({ track, updateTrack, children }: Transform
     return (
         <div
             ref={wrapperRef}
-            className={`absolute group border ${isTransforming ? 'border-blue-500 z-50 shadow-lg' : 'border-transparent hover:border-blue-400/50'} select-none`}
+            className={`absolute group border overflow-hidden select-none ${
+                isTransforming ? 'border-blue-500 z-50 shadow-lg'
+                : isSelected ? 'border-blue-500 z-40 shadow-lg'
+                : 'border-transparent hover:border-blue-400/50'
+            }`}
             style={{
                 left: `${x}%`,
                 top: `${y}%`,

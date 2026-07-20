@@ -8,8 +8,8 @@ import type { Track } from "../../types";
 interface SidebarProps {
     tracks: Track[];
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
-    selectedTrackId: string | null;
-    onSelectTrack: (id: string) => void;
+    selectedTrackIds: string[];
+    onSelectTrack: (id: string, options?: { multi?: boolean }) => void;
     setMaxDuration: React.Dispatch<React.SetStateAction<number>>;
 }
 
@@ -35,7 +35,7 @@ const getMediaDuration = (file: File): Promise<number> => {
 
 export const Sidebar = ({
     tracks, setTracks,
-    selectedTrackId,
+    selectedTrackIds,
     onSelectTrack,
     setMaxDuration }: SidebarProps) => {
 
@@ -72,6 +72,9 @@ export const Sidebar = ({
             y: 0,
             width: hasExistingTracks ? 50 : 100,
             height: 100,
+            zoom: 1,
+            cropX: 50,
+            cropY: 50,
         };
 
         await saveTrackToDB(newTrack);
@@ -109,6 +112,9 @@ export const Sidebar = ({
                 y: 0,
                 width: hasExistingTracks ? 50 : 100,
                 height: 100,
+                zoom: 1,
+                cropX: 50,
+                cropY: 50,
             }
             await saveTrackToDB(newTrack);
 
@@ -200,15 +206,23 @@ export const Sidebar = ({
                 const savedTracks = await getAllTracksFromDB();
                 if (!savedTracks || savedTracks.length === 0) return;
 
-                // Reconstruct dynamic live blob URLs for every single track found on disk
+                // Reconstruct dynamic live blob URLs for every single track found on disk.
+                // Also backfill zoom/cropX/cropY for tracks saved before those fields
+                // existed, so old records don't render with an undefined transform.
                 const rehydratedTracks = savedTracks.map(track => {
+                    const withDefaults = {
+                        ...track,
+                        zoom: track.zoom ?? 1,
+                        cropX: track.cropX ?? 50,
+                        cropY: track.cropY ?? 50,
+                    };
                     if (track.file) {
                         return {
-                            ...track,
+                            ...withDefaults,
                             url: URL.createObjectURL(track.file) // Generate a valid pointer for this new tab session
                         };
                     }
-                    return track;
+                    return withDefaults;
                 });
 
                 setTracks(rehydratedTracks);
@@ -303,10 +317,15 @@ export const Sidebar = ({
                     </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
                 </div> */}
-                {filteredTracks.map(track => (
+                {filteredTracks.map(track => {
+                    const isSelected = selectedTrackIds.includes(track.id);
+                    return (
                     <div
                         key={track.id}
-                        className="flex items-center gap-3 p-2 bg-white/5 rounded-lg border border-white/10 group"
+                        onClick={(e) => onSelectTrack(track.id, { multi: e.metaKey || e.ctrlKey })}
+                        className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group ${
+                            isSelected ? 'bg-blue-500/10 border-blue-500' : 'bg-white/5 border-white/10'
+                        }`}
                     >
                         {/* Thumbnail Preview */}
                         <div className="w-10 h-6 bg-black rounded flex-shrink-0 overflow-hidden">
@@ -326,7 +345,7 @@ export const Sidebar = ({
 
                         {/* Visibility Toggle */}
                         <button
-                            onClick={() => toggleVisibility(track.id)}
+                            onClick={(e) => { e.stopPropagation(); toggleVisibility(track.id); }}
                             className={`p-1.5 rounded hover:bg-white/10 ${track.isDisplayed ? 'text-blue-400' : 'text-gray-600'}`}
                         >
                             {track.isDisplayed ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -334,7 +353,8 @@ export const Sidebar = ({
 
                         {/* Mirror Flip Button */}
                         <button
-                            onClick={() => {
+                            onClick={(e) => {
+                                e.stopPropagation();
                                 setTracks(prev => prev.map(t =>
                                     t.id === track.id ? { ...t, isMirrored: !t.isMirrored } : t
                                 ));
@@ -346,7 +366,7 @@ export const Sidebar = ({
                         </button>
 
                         {/* Mute Toggle */}
-                        <button onClick={() => toggleMute(track.id)}>
+                        <button onClick={(e) => { e.stopPropagation(); toggleMute(track.id); }}>
                             {track.isMuted ? (
                                 <VolumeX size={18} className="text-gray-500 hover:text-white cursor-pointer" />
                             ) : (
@@ -356,14 +376,75 @@ export const Sidebar = ({
 
                         {/* Delete Button */}
                         <button
-                            onClick={() => deleteTrack(track.id)}
+                            onClick={(e) => { e.stopPropagation(); deleteTrack(track.id); }}
                             className="p-1.5 rounded hover:bg-red-500/20 text-gray-600 hover:text-red-500 transition-colors"
                         >
                             <Trash2 size={14} />
                         </button>
                     </div>
-                ))}
+                    );
+                })}
             </div>
+
+            {selectedTrackIds.length > 0 && (() => {
+                const firstSelected = tracks.find(t => selectedTrackIds.includes(t.id));
+                const cropDisabled = firstSelected?.type === 'youtube';
+                return (
+                    <div className="p-4 border-t border-white/5 space-y-2">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-xs font-bold text-white">Crop & Zoom</h3>
+                            <button
+                                onClick={() => setTracks(prev => prev.map(t =>
+                                    selectedTrackIds.includes(t.id) ? { ...t, zoom: 1, cropX: 50, cropY: 50 } : t
+                                ))}
+                                className="text-[10px] text-gray-500 hover:text-white"
+                            >
+                                Reset
+                            </button>
+                        </div>
+                        <p className="text-[10px] text-gray-500">
+                            {selectedTrackIds.length} track{selectedTrackIds.length > 1 ? 's' : ''} selected
+                            {cropDisabled ? ' — YouTube tracks can\'t be cropped' : ''}
+                        </p>
+
+                        <label className="block text-[10px] text-gray-500 uppercase tracking-wide">Zoom</label>
+                        <input
+                            type="range" min="1" max="4" step="0.1"
+                            value={firstSelected?.zoom ?? 1}
+                            disabled={cropDisabled}
+                            onChange={(e) => {
+                                const zoom = parseFloat(e.target.value);
+                                setTracks(prev => prev.map(t => selectedTrackIds.includes(t.id) ? { ...t, zoom } : t));
+                            }}
+                            className="w-full disabled:opacity-30"
+                        />
+
+                        <label className="block text-[10px] text-gray-500 uppercase tracking-wide">Pan X</label>
+                        <input
+                            type="range" min="0" max="100"
+                            value={firstSelected?.cropX ?? 50}
+                            disabled={cropDisabled}
+                            onChange={(e) => {
+                                const cropX = parseFloat(e.target.value);
+                                setTracks(prev => prev.map(t => selectedTrackIds.includes(t.id) ? { ...t, cropX } : t));
+                            }}
+                            className="w-full disabled:opacity-30"
+                        />
+
+                        <label className="block text-[10px] text-gray-500 uppercase tracking-wide">Pan Y</label>
+                        <input
+                            type="range" min="0" max="100"
+                            value={firstSelected?.cropY ?? 50}
+                            disabled={cropDisabled}
+                            onChange={(e) => {
+                                const cropY = parseFloat(e.target.value);
+                                setTracks(prev => prev.map(t => selectedTrackIds.includes(t.id) ? { ...t, cropY } : t));
+                            }}
+                            className="w-full disabled:opacity-30"
+                        />
+                    </div>
+                );
+            })()}
 
             <div className="p-4 border-t border-white/5">
                 <div className="relative">

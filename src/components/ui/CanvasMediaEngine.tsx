@@ -12,6 +12,8 @@ interface CanvasMediaEngineProps {
     volume: number;
     isMuted: boolean;
     updateTrack: (id: string, updates: Partial<Track>) => void;
+    selectedTrackIds: string[];
+    onSelectTrack: (id: string, options?: { multi?: boolean }) => void;
 }
 
 export const CanvasMediaEngine = ({
@@ -21,7 +23,9 @@ export const CanvasMediaEngine = ({
     playbackRate,
     volume,
     isMuted,
-    updateTrack
+    updateTrack,
+    selectedTrackIds,
+    onSelectTrack,
 }: CanvasMediaEngineProps) => {
     
     const activeTracks = tracks.filter(track => {
@@ -53,6 +57,9 @@ export const CanvasMediaEngine = ({
                             volume={volume}
                             isMuted={!track.isMuted ? isMuted : true}
                             isMirrored={track.isMirrored}
+                            zoom={track.zoom}
+                            cropX={track.cropX}
+                            cropY={track.cropY}
                             className="w-full h-full object-cover" // Ensures it fits its transformed container box
                         />
                     );
@@ -62,6 +69,10 @@ export const CanvasMediaEngine = ({
                             src={track.url}
                             alt={track.label}
                             className="w-full h-full object-cover"
+                            style={{
+                                transform: `scale(${track.zoom})`,
+                                transformOrigin: `${track.cropX}% ${track.cropY}%`,
+                            }}
                         />
                     );
                 } else if (track.type === 'youtube' && track.youtubeId) {
@@ -94,6 +105,8 @@ export const CanvasMediaEngine = ({
                         key={track.id}
                         track={track}
                         updateTrack={updateTrack}
+                        isSelected={selectedTrackIds.includes(track.id)}
+                        onSelect={(options) => onSelectTrack(track.id, options)}
                     >
                         {mediaElement}
                     </TransformableWrapper>

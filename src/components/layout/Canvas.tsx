@@ -11,9 +11,15 @@ interface CanvasProps {
     setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
     maxDuration: number;
     setMaxDuration: React.Dispatch<React.SetStateAction<number>>;
+    selectedTrackIds: string[];
+    onSelectTrack: (id: string, options?: { multi?: boolean }) => void;
+    onClearSelection: () => void;
 }
 
-export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: CanvasProps) => {
+export const Canvas = ({
+    tracks, setTracks, maxDuration, setMaxDuration,
+    selectedTrackIds, onSelectTrack, onClearSelection,
+}: CanvasProps) => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [masterTime, setMasterTime] = useState(0);
     const [playbackRate, setPlaybackRate] = React.useState(1.0);
@@ -60,10 +66,16 @@ export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: Canva
                 // Go forward 3 seconds (safeguarded so it doesn't pass the video end)
                 setMasterTime(prev => Math.min(maxDurationRef.current, prev + 3));
             }
+            else if (e.code === 'Escape') {
+                onClearSelection();
+            }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
+        // Registered once; onClearSelection just calls setSelectedTrackIds([]),
+        // which is stable regardless of which render's closure is captured here.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
      
     // Clock driven by setInterval rather than requestAnimationFrame.
@@ -162,7 +174,10 @@ export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: Canva
                     ref={previewContainerRef}
                     className="relative w-full h-full flex items-center justify-center bg-black"
                 >
-                    <div className={`relative aspect-video w-full max-h-full overflow-hidden shadow-2xl border border-white/5 bg-[#111] ${isFullscreen ? '' : 'max-w-4xl'}`}>
+                    <div
+                        className={`relative aspect-video w-full max-h-full overflow-hidden shadow-2xl border border-white/5 bg-[#111] ${isFullscreen ? '' : 'max-w-4xl'}`}
+                        onClick={(e) => { if (e.target === e.currentTarget) onClearSelection(); }}
+                    >
                         <CanvasMediaEngine
                             tracks={tracks}
                             masterTime={masterTime}
@@ -171,6 +186,8 @@ export const Canvas = ({ tracks, setTracks, maxDuration, setMaxDuration }: Canva
                             volume={volume}
                             isMuted={isMuted}
                             updateTrack={updateTrack}
+                            selectedTrackIds={selectedTrackIds}
+                            onSelectTrack={onSelectTrack}
                         />
                     </div>
                 </div>

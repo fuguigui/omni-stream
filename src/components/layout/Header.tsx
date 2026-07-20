@@ -20,7 +20,7 @@ export const Header = () => {
   return (
     <header className="h-14 border-b border-white/5 bg-[#141414] flex items-center justify-between px-4 shrink-0 relative z-50">
       <div className="flex items-center gap-3">
-        <img src="https://i.pravatar.cc/100?u=me" className="w-8 h-8 rounded-full border border-white/10" alt="User" />
+        {/* <img src="https://i.pravatar.cc/100?u=me" className="w-8 h-8 rounded-full border border-white/10" alt="User" />
         <div className="relative">
           <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="text-left">
             <h1 className="text-sm font-semibold flex items-center gap-1">
@@ -35,15 +35,15 @@ export const Header = () => {
               <button className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-red-400/5 rounded-lg"><LogOut size={14}/> Exit Project</button>
             </div>
           )}
-        </div>
+        </div> */}
       </div>
 
       <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/5">
         <button className="p-2 hover:bg-white/5 rounded-lg"><MousePointer2 size={16} /></button>
-        <button className="p-2 hover:bg-white/5 rounded-lg"><Crop size={16} /></button>
+        {/* <button className="p-2 hover:bg-white/5 rounded-lg"><Crop size={16} /></button>
         <div className="w-px h-4 bg-white/10 mx-1" />
         <button className="p-2 hover:bg-white/5 rounded-lg"><Play size={16} fill="currentColor" /></button>
-        <button className="p-2 hover:bg-white/5 rounded-lg"><Type size={16} /></button>
+        <button className="p-2 hover:bg-white/5 rounded-lg"><Type size={16} /></button> */}
       </div>
 
       <div className="flex items-center gap-4">
@@ -52,14 +52,14 @@ export const Header = () => {
             <img key={v.id} src={v.avatar} className="w-7 h-7 rounded-full border-2 border-[#141414]" alt={v.name} />
           ))}
         </div> */}
-        <button 
+        {/* <button 
           onClick={handleShare}
           className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${
             shareStatus === 'Link Copied!' ? 'bg-green-600 text-white' : 'bg-white text-black'
           }`}
         >
           {shareStatus}
-        </button>
+        </button> */}
       </div>
     </header>
   );

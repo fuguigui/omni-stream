@@ -18,4 +18,12 @@ export interface Track {
     y: number;
     width: number;
     height: number;
+
+    // Crop/zoom into the source frame, independent of the box's own position/size
+    // above. zoom is a scale factor (1 = no zoom); cropX/cropY (0-100) are the
+    // focus point kept fixed as zoom increases, applied as the CSS
+    // transform-origin for a `scale(zoom)` transform on the media element.
+    zoom: number;
+    cropX: number;
+    cropY: number;
 }
