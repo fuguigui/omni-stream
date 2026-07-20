@@ -13,6 +13,31 @@ interface SidebarProps {
     setMaxDuration: React.Dispatch<React.SetStateAction<number>>;
 }
 
+// Default on-canvas position/size for the Nth track added (existingCount is
+// how many tracks were already present before this one). Only the new track
+// gets positioned this way — existing tracks are never moved/resized — so
+// this can't guarantee zero overlap in every case, but it fixes the previous
+// behavior where every track after the first landed on the exact same spot
+// (x:50,y:0,width:50,height:100), invisibly stacking on top of one another.
+const DEFAULT_LAYOUTS: Array<Pick<Track, 'x' | 'y' | 'width' | 'height'>> = [
+    { x: 0, y: 0, width: 100, height: 100 }, // 1st track: full frame
+    { x: 50, y: 0, width: 50, height: 100 }, // 2nd track: right half
+    { x: 0, y: 50, width: 50, height: 50 },  // 3rd track: bottom-left quadrant
+    { x: 50, y: 50, width: 50, height: 50 }, // 4th track: bottom-right quadrant
+];
+
+const getDefaultLayout = (existingCount: number): Pick<Track, 'x' | 'y' | 'width' | 'height'> => {
+    if (existingCount < DEFAULT_LAYOUTS.length) {
+        return DEFAULT_LAYOUTS[existingCount];
+    }
+    // Beyond a 2x2 grid: cascade smaller boxes diagonally so a 5th, 6th, ...
+    // track is at least visually distinct rather than exactly overlapping
+    // the 4th one forever.
+    const step = (existingCount - DEFAULT_LAYOUTS.length) % 6;
+    const offset = 5 + step * 8;
+    return { x: offset, y: offset, width: 35, height: 35 };
+};
+
 const getMediaDuration = (file: File): Promise<number> => {
     return new Promise((resolve) => {
         // Only attempt to get duration for video/audio
@@ -56,7 +81,6 @@ export const Sidebar = ({
             return;
         }
 
-        const hasExistingTracks = tracks.length > 0;
         const newTrack: Track = {
             id: Math.random().toString(36).substring(2, 9),
             label: `YouTube: ${videoId}`,
@@ -68,10 +92,7 @@ export const Sidebar = ({
             isDisplayed: true,
             isMuted: false,
             isMirrored: false,
-            x: hasExistingTracks ? 50 : 0,
-            y: 0,
-            width: hasExistingTracks ? 50 : 100,
-            height: 100,
+            ...getDefaultLayout(tracks.length),
             zoom: 1,
             cropX: 50,
             cropY: 50,
@@ -88,13 +109,13 @@ export const Sidebar = ({
     };
     // TODO: add a deduplicated operation.
     const addFiles = async (files: FileList | File[]) => {
-        const promises = Array.from(files).map(async (file) => {
+        const existingCount = tracks.length;
+        const promises = Array.from(files).map(async (file, index) => {
             let type = 'video';
             if (file.type.startsWith('image/')) type = 'image';
             if (file.type.startsWith('audio/')) type = 'audio';
 
             const realDuration = await getMediaDuration(file);
-            const hasExistingTracks = tracks.length > 0;
 
             const id = Math.random().toString(36).substring(2, 9);
             const newTrack: Track = {
@@ -108,10 +129,9 @@ export const Sidebar = ({
                 isDisplayed: true,
                 isMuted: false,
                 isMirrored: false,
-                x: hasExistingTracks ? 50 : 0,
-                y: 0,
-                width: hasExistingTracks ? 50 : 100,
-                height: 100,
+                // +index so multiple files dropped in the same batch each get
+                // their own slot too, instead of all landing on existingCount's.
+                ...getDefaultLayout(existingCount + index),
                 zoom: 1,
                 cropX: 50,
                 cropY: 50,
