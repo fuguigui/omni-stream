@@ -210,17 +210,28 @@ export const TrackRow = ({
                     }}
                     onMouseDown={(e) => beginDrag(e, 'move')}
                 >
+                    {/* Progress Fill Indicator — absolutely positioned across the
+                        clip's own full width (not inset by the trim handles/padding
+                        below), so `progress`% here lands on the exact same pixel as
+                        the global playhead line in Canvas.tsx: both are computed as
+                        a fraction of the same maxDuration, so left(clip) + progress%
+                        of width(clip) == masterTime / maxDuration. Nesting it inside
+                        the padded flex content instead (as before) shrank its 0-100%
+                        span by the handles' width plus its own padding, so its filled
+                        edge stopped short of — or overshot — where the playhead
+                        actually was, worse on shorter clips where that inset is a
+                        bigger fraction of the box. */}
+                    <div className="absolute inset-x-0 top-1.5 h-1 bg-white/10 overflow-hidden pointer-events-none">
+                        <div className="h-full bg-white transition-all duration-100" style={{ width: `${progress}%` }} />
+                    </div>
+
                     {/* Left Trim Handle */}
                     <div
                         className="w-2 h-full cursor-ew-resize hover:bg-white/20 rounded-l-lg shrink-0"
                         onMouseDown={(e) => beginDrag(e, 'trim-left')}
                     />
 
-                    {/* Progress Fill Indicator */}
-                    <div className="flex-1 h-full flex flex-col justify-center px-3 overflow-hidden pointer-events-none">
-                        <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden mb-1">
-                            <div className="h-full bg-white transition-all duration-100" style={{ width: `${progress}%` }} />
-                        </div>
+                    <div className="flex-1 h-full flex flex-col justify-end pb-1.5 px-3 overflow-hidden pointer-events-none">
                         <span className="text-[9px] text-white/40 font-mono">{formatTime(track.duration)}s</span>
                     </div>
 
