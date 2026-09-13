@@ -1,21 +1,145 @@
+import { useRef, useState, useEffect } from "react";
 import type { Track } from "../../types";
 
 interface TrackRowProps {
     track: Track;
     masterTime: number;
     maxDuration: number;
-    totalTracksDuration: number;
-    updateTrack: (id: string, updates: Partial<Track>) => void;
+    // Candidate times (seconds) this clip's edges should snap to while
+    // dragging/trimming — other clips' start/end points, the playhead, 0, etc.
+    snapPoints: number[];
+    updateTrack: (id: string, updates: Partial<Track>, persist?: boolean) => void;
+    // Reports the time (seconds) currently locked onto via snapping, so the
+    // parent can draw a single guide line spanning every track lane. `null`
+    // when nothing is being dragged or no snap is active.
+    onSnapGuideChange: (time: number | null) => void;
 }
 
-export const TrackRow = ({ track, masterTime, maxDuration, totalTracksDuration, updateTrack }: TrackRowProps) => {
+// Below this many pixels of cursor movement from a snap candidate, the drag
+// locks onto it instead of the raw (unsnapped) position.
+const SNAP_PX = 8;
+
+type DragMode = 'move' | 'trim-left' | 'trim-right';
+
+const formatClock = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = Math.max(0, seconds % 60).toFixed(2).padStart(5, '0');
+    return `${m}:${s}`;
+};
+
+export const TrackRow = ({ track, masterTime, maxDuration, snapPoints, updateTrack, onSnapGuideChange }: TrackRowProps) => {
+    const laneRef = useRef<HTMLDivElement>(null);
+    const [dragMode, setDragMode] = useState<DragMode | null>(null);
+    const [dragLabel, setDragLabel] = useState<string | null>(null);
+
+    // maxDuration can change mid-drag (dragging a clip past the current end
+    // extends it), so keep a ref in sync rather than closing over a stale
+    // value inside the drag's mousemove listener.
+    const maxDurationRef = useRef(maxDuration);
+    useEffect(() => { maxDurationRef.current = maxDuration; }, [maxDuration]);
+
     const isActive = masterTime >= track.startTime && masterTime <= (track.startTime + track.duration);
     const progress = isActive
         ? ((masterTime - track.startTime) / track.duration) * 100
         : masterTime > (track.startTime + track.duration) ? 100 : 0;
 
-    const formatTime = (seconds: number) => {
-        return seconds.toFixed(1);
+    const formatTime = (seconds: number) => seconds.toFixed(1);
+
+    // Snaps `value` to the nearest candidate within SNAP_PX of pixel distance.
+    const snapTime = (value: number, pixelsPerSecond: number): { value: number; guide: number | null } => {
+        const thresholdSeconds = SNAP_PX / pixelsPerSecond;
+        let best: number | null = null;
+        let bestDist = thresholdSeconds;
+        for (const candidate of snapPoints) {
+            const dist = Math.abs(candidate - value);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = candidate;
+            }
+        }
+        return best !== null ? { value: best, guide: best } : { value, guide: null };
+    };
+
+    const beginDrag = (e: React.MouseEvent, mode: DragMode) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!laneRef.current) return;
+
+        const rect = laneRef.current.getBoundingClientRect();
+        const startX = e.clientX;
+        const initialStart = track.startTime;
+        const initialDuration = track.duration;
+
+        // `updateTrack` is a prop closure captured once here at drag start —
+        // it won't pick up newer versions across the re-renders each
+        // intermediate move triggers. Track the latest values ourselves so
+        // the final mouseup persist writes what the drag actually landed on,
+        // instead of replaying this stale closure's original track state.
+        let latestUpdate: Partial<Track> = {};
+
+        setDragMode(mode);
+
+        const handleMove = (moveEvent: MouseEvent) => {
+            const pixelsPerSecond = rect.width / maxDurationRef.current;
+            const deltaTime = (moveEvent.clientX - startX) / pixelsPerSecond;
+
+            if (mode === 'move') {
+                const rawStart = Math.max(0, initialStart + deltaTime);
+                const startSnap = snapTime(rawStart, pixelsPerSecond);
+                const endSnap = snapTime(rawStart + initialDuration, pixelsPerSecond);
+
+                let nextStart = rawStart;
+                let guide: number | null = null;
+                if (startSnap.guide !== null) {
+                    nextStart = startSnap.value;
+                    guide = startSnap.guide;
+                } else if (endSnap.guide !== null) {
+                    nextStart = endSnap.value - initialDuration;
+                    guide = endSnap.guide;
+                }
+                nextStart = Math.max(0, nextStart);
+
+                latestUpdate = { startTime: nextStart };
+                updateTrack(track.id, latestUpdate);
+                onSnapGuideChange(guide);
+                setDragLabel(formatClock(nextStart));
+            } else if (mode === 'trim-left') {
+                const rawStart = Math.max(0, Math.min(initialStart + initialDuration - 1, initialStart + deltaTime));
+                const { value: snapped, guide } = snapTime(rawStart, pixelsPerSecond);
+                const nextStart = Math.max(0, Math.min(initialStart + initialDuration - 1, snapped));
+                const nextDuration = initialDuration + (initialStart - nextStart);
+
+                latestUpdate = { startTime: nextStart, duration: nextDuration };
+                updateTrack(track.id, latestUpdate);
+                onSnapGuideChange(guide);
+                setDragLabel(formatClock(nextStart));
+            } else {
+                const rawEnd = Math.max(initialStart + 1, initialStart + initialDuration + deltaTime);
+                const { value: snapped, guide } = snapTime(rawEnd, pixelsPerSecond);
+                const nextEnd = Math.max(initialStart + 1, snapped);
+
+                latestUpdate = { duration: nextEnd - initialStart };
+                updateTrack(track.id, latestUpdate);
+                onSnapGuideChange(guide);
+                setDragLabel(formatClock(nextEnd));
+            }
+        };
+
+        const handleUp = () => {
+            document.removeEventListener('mousemove', handleMove);
+            document.removeEventListener('mouseup', handleUp);
+            setDragMode(null);
+            setDragLabel(null);
+            onSnapGuideChange(null);
+            // Write the final position/duration to IndexedDB now that the
+            // drag has settled, instead of on every intermediate frame.
+            if (Object.keys(latestUpdate).length > 0) {
+                updateTrack(track.id, latestUpdate, true);
+            }
+        };
+
+        document.addEventListener('mousemove', handleMove);
+        document.addEventListener('mouseup', handleUp);
     };
 
     return (
@@ -24,28 +148,22 @@ export const TrackRow = ({ track, masterTime, maxDuration, totalTracksDuration, 
                 {track.label}
             </div>
 
-            <div className="relative h-10 bg-white/[0.02] rounded-xl border border-white/[0.05]">
+            <div ref={laneRef} className="relative h-10 bg-white/[0.02] rounded-xl border border-white/[0.05]">
                 <div
-                    className={`absolute h-full rounded-lg border flex items-center justify-between transition-all z-10 ${
-                        isActive ? 'bg-blue-600/30 border-blue-400' : 'bg-white/5 border-white/10'
-                    }`}
+                    className={`absolute h-full rounded-lg border flex items-center justify-between cursor-grab active:cursor-grabbing z-10 ${
+                        dragMode ? 'ring-2 ring-blue-400 z-20' : 'transition-all'
+                    } ${isActive ? 'bg-blue-600/30 border-blue-400' : 'bg-white/5 border-white/10'}`}
                     style={{
                         left: `${(track.startTime / maxDuration) * 100}%`,
-                        width: `${(track.duration / maxDuration) * 100}%`
+                        width: `${(track.duration / maxDuration) * 100}%`,
                     }}
+                    onMouseDown={(e) => beginDrag(e, 'move')}
                 >
                     {/* Left Trim Handle */}
-                    <div className="w-2 h-full cursor-ew-resize hover:bg-white/20 rounded-l-lg relative">
-                        <input
-                            type="range" min="0" max={track.startTime + track.duration - 1}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
-                            onChange={(e) => {
-                                const val = parseInt(e.target.value);
-                                const diff = track.startTime - val;
-                                updateTrack(track.id, { startTime: val, duration: track.duration + diff });
-                            }}
-                        />
-                    </div>
+                    <div
+                        className="w-2 h-full cursor-ew-resize hover:bg-white/20 rounded-l-lg shrink-0"
+                        onMouseDown={(e) => beginDrag(e, 'trim-left')}
+                    />
 
                     {/* Progress Fill Indicator */}
                     <div className="flex-1 h-full flex flex-col justify-center px-3 overflow-hidden pointer-events-none">
@@ -56,21 +174,18 @@ export const TrackRow = ({ track, masterTime, maxDuration, totalTracksDuration, 
                     </div>
 
                     {/* Right Trim Handle */}
-                    <div className="w-2 h-full cursor-ew-resize hover:bg-white/20 rounded-r-lg relative">
-                        <input
-                            type="range" min="1" max={maxDuration - track.startTime}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
-                            onChange={(e) => updateTrack(track.id, { duration: parseInt(e.target.value) })}
-                        />
-                    </div>
-                </div>
+                    <div
+                        className="w-2 h-full cursor-ew-resize hover:bg-white/20 rounded-r-lg shrink-0"
+                        onMouseDown={(e) => beginDrag(e, 'trim-right')}
+                    />
 
-                {/* Track Move Track */}
-                <input
-                    type="range" min="0" max={Math.max(0, totalTracksDuration - track.duration)} value={track.startTime}
-                    className="absolute inset-0 opacity-0 cursor-move z-0"
-                    onChange={(e) => updateTrack(track.id, { startTime: parseInt(e.target.value) })}
-                />
+                    {/* Live start-time readout while dragging/trimming */}
+                    {dragMode && dragLabel && (
+                        <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/90 border border-blue-400/30 text-[10px] font-mono text-blue-300 whitespace-nowrap pointer-events-none z-30">
+                            {dragLabel}
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );

@@ -4,6 +4,7 @@ import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
 import { TrackRow } from '../ui/TrackRow';
 import { saveTrackToDB } from '../../utils/db';
+import { nearestYouTubeRate } from '../../utils/youtube';
 import type { Track } from "../../types";
 
 interface CanvasProps {
@@ -26,6 +27,27 @@ export const Canvas = ({
     const [volume, setVolume] = React.useState(1);
     const [isMuted, setIsMuted] = React.useState(false);
 
+    // The YouTube IFrame API only supports a fixed set of playback rates
+    // (0.25/0.5/1/1.25/1.5/2 — see nearestYouTubeRate). If a YouTube track is
+    // present, every layer — including native <video> tracks — is driven at
+    // that snapped rate instead of the raw requested one. Otherwise the master
+    // clock (which drives the whole timeline, see the setInterval below) would
+    // advance at a different speed than the YouTube player actually plays at,
+    // and the drift-correction seekTo() in YouTubeLayer would fire every ~30s,
+    // producing periodic stutter.
+    const hasYouTubeTrack = tracks.some(t => t.type === 'youtube');
+    const effectivePlaybackRate = hasYouTubeTrack ? nearestYouTubeRate(playbackRate) : playbackRate;
+
+    // A/B loop playback: when enabled, the clock jumps back to loopStart every
+    // time it reaches loopEnd instead of running to the end of the timeline.
+    const [loopStart, setLoopStart] = useState<number | null>(null);
+    const [loopEnd, setLoopEnd] = useState<number | null>(null);
+    const [isLoopEnabled, setIsLoopEnabled] = useState(false);
+
+    // Time the mouse is currently snapped to while dragging/trimming a clip,
+    // drawn as a single guide line spanning every track lane. null when idle.
+    const [snapGuideTime, setSnapGuideTime] = useState<number | null>(null);
+
     const previewContainerRef = useRef<HTMLDivElement>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -45,6 +67,29 @@ export const Canvas = ({
         maxDurationRef.current = maxDuration;
     }, [maxDuration]);
 
+    // Same pattern for the loop state, so the setInterval tick below (whose
+    // closure is only rebuilt when isPlaying/playbackRate change) always sees
+    // the latest A/B points instead of whatever was current when it started.
+    const loopStartRef = useRef(loopStart);
+    const loopEndRef = useRef(loopEnd);
+    const isLoopEnabledRef = useRef(isLoopEnabled);
+    useEffect(() => { loopStartRef.current = loopStart; }, [loopStart]);
+    useEffect(() => { loopEndRef.current = loopEnd; }, [loopEnd]);
+    useEffect(() => { isLoopEnabledRef.current = isLoopEnabled; }, [isLoopEnabled]);
+
+    // Starts/stops playback. When arming play while a loop is set, jumps the
+    // playhead to A first if it's currently outside the [A, B) range —
+    // mirroring standard AB-loop players — but resumes in place if it's
+    // already somewhere inside the loop (e.g. after scrubbing there).
+    const requestPlay = (playing: boolean) => {
+        if (playing && isLoopEnabled && loopStart !== null && loopEnd !== null) {
+            if (masterTime < loopStart || masterTime >= loopEnd) {
+                setMasterTime(loopStart);
+            }
+        }
+        setIsPlaying(playing);
+    };
+
     // Global Keyboard Shortcuts for Play/Pause and Timeline Scrubbing
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -54,7 +99,15 @@ export const Canvas = ({
             }
             if (e.code === 'Space') {
                 e.preventDefault();
-                setIsPlaying(prev => !prev);
+                setIsPlaying(prev => {
+                    const next = !prev;
+                    if (next && isLoopEnabledRef.current && loopStartRef.current !== null && loopEndRef.current !== null) {
+                        setMasterTime(current =>
+                            (current < loopStartRef.current! || current >= loopEndRef.current!) ? loopStartRef.current! : current
+                        );
+                    }
+                    return next;
+                });
             }
             else if (e.code === 'ArrowLeft') {
                 e.preventDefault();
@@ -96,8 +149,16 @@ export const Canvas = ({
             let reachedEnd = false;
             // Scale the time progression by the playback rate
             setMasterTime((prev) => {
-                const next = prev + (deltaTime * playbackRate);
+                const next = prev + (deltaTime * effectivePlaybackRate);
                 const max = maxDurationRef.current;
+                const lStart = loopStartRef.current;
+                const lEnd = loopEndRef.current;
+
+                // A/B loop takes priority over the timeline's own end: jump
+                // back to A instead of stopping at B.
+                if (isLoopEnabledRef.current && lStart !== null && lEnd !== null && lEnd > lStart && next >= lEnd) {
+                    return lStart;
+                }
                 // Clamp so the clock never runs past the end of the timeline
                 if (max > 0 && next >= max) {
                     reachedEnd = true;
@@ -111,7 +172,7 @@ export const Canvas = ({
         }, 50);
 
         return () => clearInterval(intervalId);
-    }, [isPlaying, playbackRate]);
+    }, [isPlaying, effectivePlaybackRate]);
 
     // `persist` defaults to false since this is called on every drag/resize
     // mousemove — writing to IndexedDB that often would be wasteful. Callers
@@ -138,9 +199,34 @@ export const Canvas = ({
         }
     };
 
-    // Generous upper bound (every track played back-to-back) for how far a clip
-    // can be dragged, independent of the timeline's current displayed length.
-    const totalTracksDuration = tracks.reduce((sum, t) => sum + t.duration, 0);
+    const markLoopIn = () => {
+        // Setting A past the current B drops B — a crossed A/B range isn't
+        // meaningful and would otherwise loop backwards on every tick.
+        if (loopEnd !== null && masterTime >= loopEnd) setLoopEnd(null);
+        setLoopStart(masterTime);
+    };
+    const markLoopOut = () => {
+        if (loopStart !== null && masterTime <= loopStart) setLoopStart(null);
+        setLoopEnd(masterTime);
+    };
+    const clearLoop = () => {
+        setLoopStart(null);
+        setLoopEnd(null);
+        setIsLoopEnabled(false);
+    };
+
+    // Snap candidates for the drag/trim gesture in TrackRow: every other
+    // clip's start/end plus the playhead and the timeline start, tagged with
+    // the owning track id so each row can exclude its own (unmoved) edges.
+    const edgePoints = tracks.flatMap(t => [
+        { id: t.id, time: t.startTime },
+        { id: t.id, time: t.startTime + t.duration },
+    ]);
+    const snapPointsFor = (trackId: string) => [
+        0,
+        masterTime,
+        ...edgePoints.filter(p => p.id !== trackId).map(p => p.time),
+    ];
 
     const toggleFullScreen = () => {
         if (!previewContainerRef.current) return;
@@ -182,7 +268,7 @@ export const Canvas = ({
                             tracks={tracks}
                             masterTime={masterTime}
                             isPlaying={isPlaying}
-                            playbackRate={playbackRate}
+                            playbackRate={effectivePlaybackRate}
                             volume={volume}
                             isMuted={isMuted}
                             updateTrack={updateTrack}
@@ -199,11 +285,16 @@ export const Canvas = ({
                     masterTime={masterTime}
                     maxDuration={maxDuration}
                     setMasterTime={setMasterTime}
+                    loopStart={loopStart}
+                    loopEnd={loopEnd}
+                    isLoopEnabled={isLoopEnabled}
+                    setLoopStart={setLoopStart}
+                    setLoopEnd={setLoopEnd}
                 />
 
                 <PlaybackControls
                     isPlaying={isPlaying}
-                    setIsPlaying={setIsPlaying}
+                    setIsPlaying={requestPlay}
                     masterTime={masterTime}
                     maxDuration={maxDuration}
                     volume={volume}
@@ -211,21 +302,46 @@ export const Canvas = ({
                     isMuted={isMuted}
                     setIsMuted={setIsMuted}
                     playbackRate={playbackRate}
+                    effectivePlaybackRate={effectivePlaybackRate}
                     setPlaybackRate={setPlaybackRate}
                     toggleFullScreen={toggleFullScreen}
+                    loopStart={loopStart}
+                    loopEnd={loopEnd}
+                    isLoopEnabled={isLoopEnabled}
+                    setIsLoopEnabled={setIsLoopEnabled}
+                    markLoopIn={markLoopIn}
+                    markLoopOut={markLoopOut}
+                    clearLoop={clearLoop}
                 />
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                    {tracks.filter(t => t.isDisplayed).map((track) => (
-                        <TrackRow
-                            key={track.id}
-                            track={track}
-                            masterTime={masterTime}
-                            maxDuration={maxDuration}
-                            totalTracksDuration={totalTracksDuration}
-                            updateTrack={updateTrack}
-                        />
-                    ))}
+                <div className="flex-1 overflow-y-auto p-4 relative">
+                    <div className="space-y-3 relative">
+                        {tracks.filter(t => t.isDisplayed).map((track) => (
+                            <TrackRow
+                                key={track.id}
+                                track={track}
+                                masterTime={masterTime}
+                                maxDuration={maxDuration}
+                                snapPoints={snapPointsFor(track.id)}
+                                updateTrack={updateTrack}
+                                onSnapGuideChange={setSnapGuideTime}
+                            />
+                        ))}
+
+                        {/* Snap guide line spanning every track lane, aligned to the
+                            same grid columns as TrackRow so it lines up exactly. */}
+                        {snapGuideTime !== null && maxDuration > 0 && (
+                            <div className="absolute inset-0 grid grid-cols-[140px_1fr] gap-4 pointer-events-none z-30">
+                                <div />
+                                <div className="relative h-full">
+                                    <div
+                                        className="absolute top-0 bottom-0 w-px bg-blue-400"
+                                        style={{ left: `${(snapGuideTime / maxDuration) * 100}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </footer>
         </section>
