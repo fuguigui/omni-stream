@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { Eye, EyeOff, FlipHorizontal, Trash2, Volume2, VolumeX } from "lucide-react";
 import type { Track } from "../../types";
 
 interface TrackRowProps {
@@ -13,6 +14,9 @@ interface TrackRowProps {
     // parent can draw a single guide line spanning every track lane. `null`
     // when nothing is being dragged or no snap is active.
     onSnapGuideChange: (time: number | null) => void;
+    isSelected: boolean;
+    onSelectTrack: (id: string, options?: { multi?: boolean }) => void;
+    onDeleteTrack: (id: string) => void;
 }
 
 // Below this many pixels of cursor movement from a snap candidate, the drag
@@ -27,7 +31,10 @@ const formatClock = (seconds: number) => {
     return `${m}:${s}`;
 };
 
-export const TrackRow = ({ track, masterTime, maxDuration, snapPoints, updateTrack, onSnapGuideChange }: TrackRowProps) => {
+export const TrackRow = ({
+    track, masterTime, maxDuration, snapPoints, updateTrack, onSnapGuideChange,
+    isSelected, onSelectTrack, onDeleteTrack,
+}: TrackRowProps) => {
     const laneRef = useRef<HTMLDivElement>(null);
     const [dragMode, setDragMode] = useState<DragMode | null>(null);
     const [dragLabel, setDragLabel] = useState<string | null>(null);
@@ -144,11 +151,55 @@ export const TrackRow = ({ track, masterTime, maxDuration, snapPoints, updateTra
 
     return (
         <div className="grid grid-cols-[140px_1fr] gap-4 items-center group">
-            <div className="text-[11px] font-bold text-gray-500 truncate group-hover:text-gray-300 transition-colors">
-                {track.label}
+            <div
+                onClick={(e) => onSelectTrack(track.id, { multi: e.metaKey || e.ctrlKey })}
+                className={`flex flex-col gap-1 rounded-lg px-1.5 py-1 border cursor-pointer transition-colors ${
+                    isSelected ? 'bg-blue-500/10 border-blue-500' : 'border-transparent hover:bg-white/5'
+                }`}
+            >
+                <span
+                    className="text-[11px] font-bold text-gray-500 truncate group-hover:text-gray-300 transition-colors"
+                    title={track.label}
+                >
+                    {track.label}
+                </span>
+
+                <div className="flex items-center gap-1">
+                    <button
+                        onClick={(e) => { e.stopPropagation(); updateTrack(track.id, { isDisplayed: !track.isDisplayed }, true); }}
+                        title={track.isDisplayed ? 'Hide' : 'Show'}
+                        className={`p-1 rounded hover:bg-white/10 shrink-0 ${track.isDisplayed ? 'text-blue-400' : 'text-gray-600'}`}
+                    >
+                        {track.isDisplayed ? <Eye size={12} /> : <EyeOff size={12} />}
+                    </button>
+
+                    <button
+                        onClick={(e) => { e.stopPropagation(); updateTrack(track.id, { isMirrored: !track.isMirrored }, true); }}
+                        title="Mirror Flip"
+                        className={`p-1 rounded hover:bg-white/10 shrink-0 ${track.isMirrored ? 'text-blue-400' : 'text-gray-600'}`}
+                    >
+                        <FlipHorizontal size={12} />
+                    </button>
+
+                    <button
+                        onClick={(e) => { e.stopPropagation(); updateTrack(track.id, { isMuted: !track.isMuted }, true); }}
+                        title={track.isMuted ? 'Unmute' : 'Mute'}
+                        className={`p-1 rounded hover:bg-white/10 shrink-0 ${track.isMuted ? 'text-gray-600' : 'text-blue-400'}`}
+                    >
+                        {track.isMuted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                    </button>
+
+                    <button
+                        onClick={(e) => { e.stopPropagation(); onDeleteTrack(track.id); }}
+                        title="Delete"
+                        className="p-1 rounded hover:bg-red-500/20 text-gray-600 hover:text-red-500 transition-colors shrink-0"
+                    >
+                        <Trash2 size={12} />
+                    </button>
+                </div>
             </div>
 
-            <div ref={laneRef} className="relative h-10 bg-white/[0.02] rounded-xl border border-white/[0.05]">
+            <div ref={laneRef} className={`relative h-10 bg-white/[0.02] rounded-xl border border-white/[0.05] ${track.isDisplayed ? '' : 'opacity-40'}`}>
                 <div
                     className={`absolute h-full rounded-lg border flex items-center justify-between cursor-grab active:cursor-grabbing z-10 ${
                         dragMode ? 'ring-2 ring-blue-400 z-20' : 'transition-all'

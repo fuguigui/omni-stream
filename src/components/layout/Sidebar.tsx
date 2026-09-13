@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { deleteTrackFromDB, getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
+import { getAllTracksFromDB, saveTrackToDB } from '../../utils/db';
 import { parseYouTubeVideoId, youtubeThumbnailUrl } from '../../utils/youtube';
-import { Eye, EyeOff, FlipHorizontal, Image as ImageIcon, Link2, Music, Plus, Search, Trash2, Upload, Volume2, Video, VolumeX } from 'lucide-react';
+import { Link2, Plus, Search, Upload } from 'lucide-react';
 import type { Track } from "../../types";
 
 // Define the shape of our props
@@ -167,58 +167,6 @@ export const Sidebar = ({
         t.label.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    const toggleVisibility = (id: string) => {
-        const nextTracks = tracks.map((t: Track) =>
-            t.id === id ? { ...t, isDisplayed: !t.isDisplayed } : t
-        );
-
-        setTracks(nextTracks);
-
-        // Calculate the new max duration using the fresh nextTracks data
-        const newMaxDuration = nextTracks.reduce((max, t) => {
-            if (t.isDisplayed) {
-                const trackEnd = t.startTime + t.duration;
-                return trackEnd > max ? trackEnd : max;
-            }
-            return max;
-        }, 0);
-
-        // Update the max duration state safely
-        setMaxDuration(newMaxDuration);
-    };
-
-    const toggleMute = (id: string) => {
-        setTracks(prev => prev.map((t: Track) =>
-            t.id === id ? { ...t, isMuted: !t.isMuted } : t
-        ));
-    };
-
-    const deleteTrack = async (id: string) => {
-        // 1. Delete from IndexedDB first
-        await deleteTrackFromDB(id);
-
-        const trackToDelete = tracks.find(t => t.id === id);
-
-        // Clean up the memory used by the Blob URL
-        if (trackToDelete?.url) {
-            URL.revokeObjectURL(trackToDelete.url);
-        }
-
-        const nextTracks = tracks.filter(t => t.id !== id);
-        setTracks(nextTracks);
-
-        // Recalculate the max duration now that this track is gone
-        const newMaxDuration = nextTracks.reduce((max, t) => {
-            if (t.isDisplayed) {
-                const trackEnd = t.startTime + t.duration;
-                return trackEnd > max ? trackEnd : max;
-            }
-            return max;
-        }, 0);
-
-        setMaxDuration(newMaxDuration);
-    };
-
     // 1. STARTUP HOOK: Load everything permanently saved on disk
     useEffect(() => {
         const loadStoredTracks = async () => {
@@ -337,73 +285,39 @@ export const Sidebar = ({
                     </button>
                     <button className="text-gray-500 hover:text-gray-300">Extensions</button>
                 </div> */}
-                {filteredTracks.map(track => {
-                    const isSelected = selectedTrackIds.includes(track.id);
-                    return (
-                    <div
-                        key={track.id}
-                        onClick={(e) => onSelectTrack(track.id, { multi: e.metaKey || e.ctrlKey })}
-                        className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group ${
-                            isSelected ? 'bg-blue-500/10 border-blue-500' : 'bg-white/5 border-white/10'
-                        }`}
-                    >
-                        {/* Thumbnail Preview */}
-                        <div className="w-10 h-6 bg-black rounded flex-shrink-0 overflow-hidden">
-                            {track.type === 'youtube' && track.youtubeId ? (
-                                <img src={youtubeThumbnailUrl(track.youtubeId)} className="w-full h-full object-cover" />
-                            ) : track.type?.startsWith('image') ? (
-                                <img src={track.url} className="w-full h-full object-cover" />
-                            ) : track.type?.startsWith('video') ? (
-                                /* If track.cover exists, use it. Otherwise, fall back to the video source directly to let the browser render the first frame. */
-                                <video src={track.url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
-                            ) : (
-                                <div className="w-full h-full bg-blue-900/20" />
-                            )}
-                        </div>
-
-                        <span className="flex-1 text-xs truncate" title={track.label}>{track.label}</span>
-
-                        {/* Visibility Toggle */}
-                        <button
-                            onClick={(e) => { e.stopPropagation(); toggleVisibility(track.id); }}
-                            className={`p-1.5 rounded hover:bg-white/10 ${track.isDisplayed ? 'text-blue-400' : 'text-gray-600'}`}
-                        >
-                            {track.isDisplayed ? <Eye size={14} /> : <EyeOff size={14} />}
-                        </button>
-
-                        {/* Mirror Flip Button */}
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setTracks(prev => prev.map(t =>
-                                    t.id === track.id ? { ...t, isMirrored: !t.isMirrored } : t
-                                ));
-                            }}
-                            className={`p-1.5 rounded hover:bg-white/10 transition-colors ${track.isMirrored ? 'text-blue-400' : 'text-gray-500'}`}
-                            title="Mirror Flip"
-                        >
-                            <FlipHorizontal size={14} />
-                        </button>
-
-                        {/* Mute Toggle */}
-                        <button onClick={(e) => { e.stopPropagation(); toggleMute(track.id); }}>
-                            {track.isMuted ? (
-                                <VolumeX size={18} className="text-gray-500 hover:text-white cursor-pointer" />
-                            ) : (
-                                <Volume2 size={18} className="text-gray-500 hover:text-white cursor-pointer" />
-                            )}
-                        </button>
-
-                        {/* Delete Button */}
-                        <button
-                            onClick={(e) => { e.stopPropagation(); deleteTrack(track.id); }}
-                            className="p-1.5 rounded hover:bg-red-500/20 text-gray-600 hover:text-red-500 transition-colors"
-                        >
-                            <Trash2 size={14} />
-                        </button>
-                    </div>
-                    );
-                })}
+                {/* Loaded media shows up composited in the canvas/timeline itself —
+                    this grid is just a compact picker back into that selection, not
+                    a second place to manage per-track state (visibility/mirror/mute/
+                    delete now live on each track's row in the timeline below). */}
+                <div className="grid grid-cols-2 gap-2">
+                    {filteredTracks.map(track => {
+                        const isSelected = selectedTrackIds.includes(track.id);
+                        return (
+                            <div
+                                key={track.id}
+                                onClick={(e) => onSelectTrack(track.id, { multi: e.metaKey || e.ctrlKey })}
+                                title={track.label}
+                                className={`rounded-lg border cursor-pointer overflow-hidden transition-colors ${
+                                    isSelected ? 'border-blue-500 ring-1 ring-blue-500' : 'border-white/10 hover:border-white/20'
+                                }`}
+                            >
+                                <div className={`aspect-video bg-black ${track.isDisplayed ? '' : 'opacity-40'}`}>
+                                    {track.type === 'youtube' && track.youtubeId ? (
+                                        <img src={youtubeThumbnailUrl(track.youtubeId)} className="w-full h-full object-cover" />
+                                    ) : track.type?.startsWith('image') ? (
+                                        <img src={track.url} className="w-full h-full object-cover" />
+                                    ) : track.type?.startsWith('video') ? (
+                                        /* If track.cover exists, use it. Otherwise, fall back to the video source directly to let the browser render the first frame. */
+                                        <video src={track.url} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+                                    ) : (
+                                        <div className="w-full h-full bg-blue-900/20" />
+                                    )}
+                                </div>
+                                <div className="px-1.5 py-1 text-[10px] truncate text-gray-400">{track.label}</div>
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
 
             {selectedTrackIds.length > 0 && (() => {

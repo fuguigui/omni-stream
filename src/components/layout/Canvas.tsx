@@ -3,7 +3,7 @@ import { CanvasMediaEngine } from '../ui/CanvasMediaEngine';
 import { TimelineAxis } from '../ui/TimelineAxis';
 import { PlaybackControls } from '../ui/PlaybackControls';
 import { TrackRow } from '../ui/TrackRow';
-import { saveTrackToDB } from '../../utils/db';
+import { deleteTrackFromDB, saveTrackToDB } from '../../utils/db';
 import { nearestYouTubeRate } from '../../utils/youtube';
 import type { Track } from "../../types";
 
@@ -199,6 +199,28 @@ export const Canvas = ({
         }
     };
 
+    const deleteTrack = async (id: string) => {
+        await deleteTrackFromDB(id);
+
+        const trackToDelete = tracks.find(t => t.id === id);
+        // Clean up the memory used by the Blob URL
+        if (trackToDelete?.url) {
+            URL.revokeObjectURL(trackToDelete.url);
+        }
+
+        const nextTracks = tracks.filter(t => t.id !== id);
+        setTracks(nextTracks);
+
+        const newMaxDuration = nextTracks.reduce((max, t) => {
+            if (t.isDisplayed) {
+                const trackEnd = t.startTime + t.duration;
+                return trackEnd > max ? trackEnd : max;
+            }
+            return max;
+        }, 0);
+        setMaxDuration(newMaxDuration);
+    };
+
     const markLoopIn = () => {
         // Setting A past the current B drops B — a crossed A/B range isn't
         // meaningful and would otherwise loop backwards on every tick.
@@ -281,17 +303,6 @@ export const Canvas = ({
 
             {/* 2. TIMELINE FOOTER */}
             <footer className="flex-1 border-t border-white/5 bg-[#0F0F0F] flex flex-col select-none">
-                <TimelineAxis
-                    masterTime={masterTime}
-                    maxDuration={maxDuration}
-                    setMasterTime={setMasterTime}
-                    loopStart={loopStart}
-                    loopEnd={loopEnd}
-                    isLoopEnabled={isLoopEnabled}
-                    setLoopStart={setLoopStart}
-                    setLoopEnd={setLoopEnd}
-                />
-
                 <PlaybackControls
                     isPlaying={isPlaying}
                     setIsPlaying={requestPlay}
@@ -314,9 +325,24 @@ export const Canvas = ({
                     clearLoop={clearLoop}
                 />
 
+                <TimelineAxis
+                    masterTime={masterTime}
+                    maxDuration={maxDuration}
+                    setMasterTime={setMasterTime}
+                    loopStart={loopStart}
+                    loopEnd={loopEnd}
+                    isLoopEnabled={isLoopEnabled}
+                    setLoopStart={setLoopStart}
+                    setLoopEnd={setLoopEnd}
+                />
+
                 <div className="flex-1 overflow-y-auto p-4 relative">
                     <div className="space-y-3 relative">
-                        {tracks.filter(t => t.isDisplayed).map((track) => (
+                        {/* Every track stays listed here — including hidden ones (dimmed
+                            by TrackRow itself) — since the eye toggle that re-shows a
+                            hidden track now lives on this row; filtering it out on
+                            isDisplayed===false would make it unreachable again. */}
+                        {tracks.map((track) => (
                             <TrackRow
                                 key={track.id}
                                 track={track}
@@ -325,8 +351,26 @@ export const Canvas = ({
                                 snapPoints={snapPointsFor(track.id)}
                                 updateTrack={updateTrack}
                                 onSnapGuideChange={setSnapGuideTime}
+                                isSelected={selectedTrackIds.includes(track.id)}
+                                onSelectTrack={onSelectTrack}
+                                onDeleteTrack={deleteTrack}
                             />
                         ))}
+
+                        {/* Playhead line spanning every track lane, aligned to the same
+                            grid columns as TrackRow/TimelineAxis so it lines up exactly
+                            with the current position shown in the ruler above. */}
+                        {maxDuration > 0 && (
+                            <div className="absolute inset-0 grid grid-cols-[140px_1fr] gap-4 pointer-events-none z-20">
+                                <div />
+                                <div className="relative h-full">
+                                    <div
+                                        className="absolute top-0 bottom-0 w-px bg-blue-500"
+                                        style={{ left: `${(masterTime / maxDuration) * 100}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
 
                         {/* Snap guide line spanning every track lane, aligned to the
                             same grid columns as TrackRow so it lines up exactly. */}
